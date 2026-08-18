@@ -1,0 +1,14 @@
+{
+  "name": "informe-pdf-libreoffice",
+  "version": "1.0.0",
+  "description": "Conversor privado XLSX a PDF con LibreOffice para Informe de Viajes",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "multer": "^2.0.2"
+  }
+}
