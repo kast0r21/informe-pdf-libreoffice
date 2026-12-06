@@ -1,0 +1,16 @@
+CONVERSACIÓN — Dashboard de Estados Financieros + Bot de preguntas
+Fecha: domingo 6 de diciembre de 2026
+(Resumen guardado desde el chat)
+
+- Herramienta existente: Dashboard de Estados Financieros (HTML, julio 2026), lee el Excel EF COL 2024 – Global GC v2.2
+  (hojas 01.Posición Financiera, 02.Actividad Financiera, 07.Uso del Diezmo, 18.Indicadores). Pestañas: Resumen,
+  Actividad, Indicadores, Diezmo, Anexos (AFO).
+- Pedido: agregar un bot de preguntas que responda con las cifras del mes cargado.
+- Decisión: publicarlo como página en Claude (sin clave API).
+- Ubicación en OneDrive (confirmado el 6-dic-2026):
+  * Dashboard: tesoreria_asocentral_org/Documents/Asocentral/09_SISTEMAS_REPORTES/Dashboards/EF_Dashboard_ASOCentral.html
+  * Excel EF 2026: contabilidad_asocentral_org/Documents/TESORERIA/2026/EF/ (EF - 01 ... EF -10.xlsx)
+
+PENDIENTE
+- Pasar el dashboard a página en Claude y agregar la pestaña «Pregúntale al análisis».
+- Probarlo con EF -10.xlsx (octubre 2026).
