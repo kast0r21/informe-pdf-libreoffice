@@ -165,6 +165,7 @@ body{font-family:var(--font);background:var(--g1);color:var(--black);font-size:1
 #od-bar b{color:var(--black)}
 #od-bar select,#od-bar button{font-family:var(--font);font-size:14px;min-height:40px;border:1.5px solid var(--g2);border-radius:8px;background:#fff;padding:0 10px;color:var(--black)}
 #od-bar button{cursor:pointer;color:var(--teal);font-weight:700}
+.od-btn{font-family:var(--font);font-size:14px;min-height:40px;border:1.5px solid var(--g2);border-radius:8px;background:#fff;padding:0 12px;cursor:pointer;color:var(--teal);font-weight:700}
 #od-txt{flex:1 1 220px}
 #load-msg{max-width:320px;text-align:center}
 
@@ -1169,9 +1170,10 @@ const BOT=(()=>{
        anio=anio||parseInt(String(periodo).split(' ')[1])||new Date().getFullYear();
        note('Trayendo los meses de '+anio+' desde OneDrive…');
        const rows=await OD.serie(anio,(i,n)=>note(`Leyendo meses de ${anio} desde OneDrive (${i} de ${n})…`));
-       if(!rows.length)return'No hay archivos EF en OneDrive para '+anio+'.';
+       if(!rows.length&&!(rows.fallos||[]).length)return'No hay archivos EF en OneDrive para '+anio+'.';
        const R=v=>v===null||v===undefined?null:Math.round(v);
-       return JSON.stringify({anio,moneda:'COP',nota:'mensual = acumulado del corte − acumulado del corte anterior; si falta un mes intermedio, el valor es null. Ajustes contables posteriores pueden mover cifras entre meses. Los pares [actual, año anterior] en cierre comparan con el mismo mes del año anterior.',
+       const sinLeer=(rows.fallos||[]).map(f=>({mes:OD.MES[f.mes],archivo:f.archivo||null,motivo:f.motivo}));
+       return JSON.stringify({anio,moneda:'COP',meses_sin_leer:sinLeer,aviso_meses_sin_leer:sinLeer.length?'Esos meses existen en OneDrive pero la lectura falló esta vez (por ejemplo, OneDrive limitó las lecturas seguidas). NO digas que faltan los archivos ni pidas cargarlos: vuelve a llamar serie_mensual una vez (reintenta solo esos meses); si siguen faltando, di qué meses no se pudieron leer y que el usuario puede tocar «Reintentar» en la tabla Mes a mes de la pestaña Actividad.':undefined,nota:'mensual = acumulado del corte − acumulado del corte anterior; si falta un mes intermedio, el valor es null. Ajustes contables posteriores pueden mover cifras entre meses. Los pares [actual, año anterior] en cierre comparan con el mismo mes del año anterior.',
          meses:rows.map(r=>({mes:OD.MES[r.mes],archivo:r.archivo,periodo_archivo:r.periodo,
            mensual:Object.fromEntries(Object.entries(r.mensual).map(([k,v])=>[k,R(v)])),
            cierre:{efectivo:r.cierre.efectivo.map(R),capital_trabajo_meses:r.cierre.capital_trabajo_meses,liquidez_meses:r.cierre.liquidez_meses,autosostenimiento:r.cierre.autosostenimiento}}))});
@@ -1283,8 +1285,14 @@ const OD=(()=>{
   const $=id=>document.getElementById(id);
   const msg=t=>{$('load-msg').textContent=t};
 
-  async function call(input){
-    const r=await mcp.callTool(SRV,TOOL,input,{cache:false});
+  const espera=ms=>new Promise(r=>setTimeout(r,ms));
+  const TRANSITORIO=['rate_limited','server_unavailable','timeout','tool_error','network_error'];
+  async function call(input,reintentos=0){
+    let r;
+    for(let i=0;;i++){
+      try{r=await mcp.callTool(SRV,TOOL,input,{cache:false});break}
+      catch(e){if(i>=reintentos||!(e&&TRANSITORIO.includes(e.code)))throw e;await espera([2000,5000,10000,15000][i]||15000)}
+    }
     const t=(r&&Array.isArray(r.content)?r.content.filter(b=>b&&b.type==='text').map(b=>b.text):[]).join('\n');
     return t||(typeof (r&&r.payload)==='string'?r.payload:'');
   }
@@ -1424,21 +1432,39 @@ const OD=(()=>{
       cierre:{efectivo:fp('Efectivo y equivalente de efectivo'),capital_trabajo_meses:ind('Capital de Trabajo Disponible en Meses'),
         liquidez_meses:ind('Activos líquidos disponibles en meses'),autosostenimiento:ind('Porcentaje de Autosostenimento')}};
   }
+  async function leerMes(uri){
+    /* El formato EF trae siempre 00-02 en las hojas 3-5 y 18.Indicadores en la 20; se verifica con el índice que viene en cada respuesta. */
+    let t1='';
+    try{t1=await call({uri,startPage:3,endPage:5},4)}catch(e){if(!(e&&e.code==='response_too_large'))throw e}
+    if(/^3\.\s+00\./m.test(t1)&&/^4\.\s+01\./m.test(t1)&&/^5\.\s+02\./m.test(t1)){
+      const m=t1.match(/^(\d+)\.\s+18\./m);const out=[t1];
+      if(m){await espera(300);out.push(await call({uri,startPage:+m[1],endPage:+m[1]},4))}
+      return out;
+    }
+    const h=['00','01','02','18'];h._q=1;return leerLibro(uri,h);
+  }
   async function serie(anio,onProg){
     if(!mcp)throw {code:'sin_mcp',message:'La serie mes a mes necesita abrir el tablero dentro de Claude con el conector Microsoft 365.'};
     if(series[anio])return series[anio];
     return series[anio]=(async()=>{
       const meses=(await listarAnio(anio)).sort((a,b)=>a.mes-b.mes);
-      const out=[];let i=0;
+      const out=[],fallos=[];let i=0;
       for(const c of meses){
         i++;onProg&&onProg(i,meses.length,c.mes);
         let f=null,m=null;
         try{
-          f=await archivoDe(c);if(!f)continue;
+          f=await archivoDe(c);if(!f){fallos.push({mes:c.mes,motivo:'no hay archivo Excel'});continue}
           const ck='ef_m_'+f.uri;
           try{m=JSON.parse(localStorage.getItem(ck)||'null')}catch(_){}
-          if(!m){const h=['00','01','02','18'];h._q=1;m=metricas(aLibro(await leerLibro(f.uri,h),XLSX.utils.book_new()));m.archivo=f.name;try{localStorage.setItem(ck,JSON.stringify(m))}catch(_){}}
-        }catch(e){if(e&&(e.code==='needs_reauth'||e.code==='server_not_connected'||e.code==='approval_required'))throw e;continue}
+          if(!m||!m.periodo){
+            m=metricas(aLibro(await leerMes(f.uri),XLSX.utils.book_new()));m.archivo=f.name;
+            if(!m.periodo)throw {code:'formato',message:'no se reconoció el formato del archivo'};
+            try{localStorage.setItem(ck,JSON.stringify(m))}catch(_){}
+            await espera(400);
+          }
+        }catch(e){
+          if(e&&(e.code==='needs_reauth'||e.code==='server_not_connected'||e.code==='approval_required'||e.code==='not_in_manifest'))throw e;
+          fallos.push({mes:c.mes,archivo:f&&f.name,motivo:(e&&(e.code||e.message))||'error'});continue}
         out.push({mes:c.mes,...m});
       }
       /* mensual = acumulado − acumulado anterior (enero = su acumulado) */
@@ -1451,6 +1477,8 @@ const OD=(()=>{
         }
         prev=r;
       }
+      out.fallos=fallos;
+      if(fallos.length)delete series[anio]; /* la próxima vez reintenta solo los meses que faltan (los demás quedan guardados) */
       return out;
     })().catch(e=>{delete series[anio];throw e});
   }
@@ -1460,6 +1488,11 @@ const OD=(()=>{
     const td=v=>v===null||v===undefined?'<td>—</td>':`<td style="text-align:right" class="${v<0?'nr':''}">${fmtM(v)}</td>`;
     box.innerHTML=`<table class="stbl"><thead><tr><th>Mes</th><th style="text-align:right">Ingresos</th><th style="text-align:right">Gastos</th><th style="text-align:right">Resultado del mes</th><th style="text-align:right">Diezmo neto</th><th style="text-align:right">Liquidez (meses)</th></tr></thead><tbody>${
       rows.map(r=>`<tr><td>${MES[r.mes]}</td>${td(r.mensual.ingresos)}${td(r.mensual.gastos)}${td(r.mensual.resultado)}${td(r.mensual.diezmo_neto)}<td style="text-align:right">${fmt(r.cierre.liquidez_meses[0]||0,2)}</td></tr>`).join('')}</tbody></table>`;
+    if(rows.fallos&&rows.fallos.length){
+      const d=document.createElement('div');d.className='cs';d.style.marginTop='8px';
+      d.textContent='No se pudieron leer de OneDrive: '+rows.fallos.map(f=>MES[f.mes]).join(', ')+'. El mes siguiente a cada uno aparece con «—». ';
+      const b=document.createElement('button');b.textContent='Reintentar';b.className='od-btn';b.onclick=()=>serieFondo();d.appendChild(b);box.appendChild(d);
+    }
   }
   function serieFondo(){
     const y=new Date().getFullYear();const anio=cortes.length?cortes[0].anio:y;
