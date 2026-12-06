@@ -1163,7 +1163,7 @@ const BOT=(()=>{
        if(k<f.length)out+='[Continúa: llama de nuevo con desde_fila='+f[k].fila+']';
        return out;
      }},
-    {name:'serie_mensual',description:'Trae de OneDrive los estados financieros de cada mes de un año (uno por corte) y devuelve, por mes: el valor del MES (acumulado del corte menos el acumulado del corte anterior) de ingresos, diezmo neto, ofrendas, otros ingresos, gastos, nómina, resultado antes de apropiaciones y aumento del patrimonio; y al CIERRE de cada mes: efectivo, capital de trabajo en meses, liquidez en meses y autosostenimiento. Úsala para preguntas por mes: mejor o peor mes, tendencias, comparaciones entre meses. La primera vez puede tardar un minuto.',
+    {name:'serie_mensual',description:'Trae de OneDrive los estados financieros de cada mes de un año (uno por corte) y devuelve, por mes: el valor del MES (acumulado del corte menos el acumulado del corte anterior) de ingresos, diezmo recibido (Nota 14), diezmo enviado a la Unión, diezmo neto, ofrendas, otros ingresos, gastos, nómina, resultado antes de apropiaciones y aumento del patrimonio; y al CIERRE de cada mes: efectivo, capital de trabajo en meses, liquidez en meses y autosostenimiento. Úsala para preguntas por mes: mejor o peor mes, tendencias, comparaciones entre meses. La primera vez puede tardar un minuto.',
      inputSchema:{type:'object',properties:{anio:{type:'integer',description:'Año, por ejemplo 2026. Si no se indica, el año del corte cargado.'}}},
      async execute({anio}){
        if(typeof OD==='undefined'||!OD.disponible())throw new Error('La serie mensual solo está disponible al abrir el tablero dentro de Claude con el conector Microsoft 365.');
@@ -1178,13 +1178,17 @@ const BOT=(()=>{
          return{mejor:v[0],peor:v[v.length-1],orden_de_mejor_a_peor:v.map(x=>x.mes)}};
        const ranking={
          resultado_del_mes:rk(r=>R(r.mensual.resultado)),ingresos_del_mes:rk(r=>R(r.mensual.ingresos)),
-         gastos_del_mes_menor_es_mejor:rk(r=>R(r.mensual.gastos),false),diezmo_neto_del_mes:rk(r=>R(r.mensual.diezmo_neto)),
+         gastos_del_mes_menor_es_mejor:rk(r=>R(r.mensual.gastos),false),diezmo_recibido_del_mes:rk(r=>R(r.mensual.diezmo_recibido)),diezmo_neto_del_mes:rk(r=>R(r.mensual.diezmo_neto)),
          aumento_patrimonio_del_mes:rk(r=>R(r.mensual.aumento_patrimonio)),
          liquidez_meses_al_cierre:rk(r=>r.cierre.liquidez_meses[0]),capital_trabajo_meses_al_cierre:rk(r=>r.cierre.capital_trabajo_meses[0]),
          autosostenimiento_al_cierre:rk(r=>r.cierre.autosostenimiento[0])};
        const bajo=(k,min)=>rows.filter(r=>r.cierre[k][0]<min).map(r=>OD.MES[r.mes]);
        const alertas=[];
        const lq=bajo('liquidez_meses',3),ct=bajo('capital_trabajo_meses',6);
+       const env=rows.filter(r=>r.mensual.diezmo_recibido>0&&r.mensual.diezmo_enviado_union!==null);
+       if(env.length>2){const prom=env.reduce((a,r)=>a+r.mensual.diezmo_enviado_union/r.mensual.diezmo_recibido,0)/env.length;
+         const raro=env.filter(r=>{const q=r.mensual.diezmo_enviado_union/r.mensual.diezmo_recibido;return q<prom*0.5||q>prom*1.5});
+         if(raro.length)alertas.push('El envío de diezmo a la Unión (SOCU) no fue parejo: '+raro.map(r=>OD.MES[r.mes]+' envió '+Math.round(r.mensual.diezmo_enviado_union/1e6)+' M de '+Math.round(r.mensual.diezmo_recibido/1e6)+' M recibidos').join('; ')+'. Por eso el diezmo NETO de esos meses sube o baja artificialmente; para comparar cuánto diezmo entró, usa el diezmo RECIBIDO.');}
        if(lq.length)alertas.push('Liquidez por debajo del mínimo de 3 meses en: '+lq.join(', '));
        if(ct.length)alertas.push('Capital de trabajo por debajo del mínimo de 6 meses en: '+ct.join(', '));
        const an=rows.map(r=>r.an_enero1).filter(v=>v);const moda=an.sort((a,b)=>an.filter(x=>Math.abs(x-a)<1).length-an.filter(x=>Math.abs(x-b)<1).length).pop();
@@ -1217,7 +1221,7 @@ Reglas:
 5. Mínimos de referencia: capital de trabajo disponible ≥ 6 meses de gastos básicos; activos líquidos disponibles ≥ 3 meses; autosostenimiento ≥ 100%; razón corriente ≥ 1,5; nómina/ingresos operativos < 75% (umbral del tablero).
 6. La actividad (hoja 02) es acumulada de enero al mes de corte y se compara con el mismo corte del año anterior. En la hoja 02 usa la primera sección ("Actividad Financiera NO-EDU"); la sección inferior con formato EDU no aplica a esta organización. La columna "Presupuesto" de la hoja 02 viene del sistema contable: no afirmes si es anual o al corte; si la conclusión depende de eso, acláralo.
 7. Columnas útiles al leer hojas: 01 → J = 2026, L = 2025. 02 → K = real 2026, M = presupuesto 2026, O = 2025. 07 → F = monto, G = % del diezmo recibido, I = % del diezmo usado. 18 → F = 2026, G = 2025. 03 → C = fondo, D = saldo inicial, F = ingresos, H = gastos, J y L = transferencias, N = saldo al corte. 20 (anexos) → K = 2026, M = 2025.
-8b. Para preguntas por mes (mejor o peor mes, tendencia, cómo evolucionó algo) usa la herramienta serie_mensual. Para decir cuál fue el mejor o el peor mes en cualquier indicador, copia lo que dice el campo "ranking" de la herramienta: NO ordenes los meses tú mismo. Menciona las "alertas" que traiga. Si un indicador de un mes viene en 0 o null, di que no se pudo leer; no lo interpretes. Di el criterio que usas (por ejemplo, "mejor mes = mayor resultado del mes: ingresos menos gastos operativos") y da también el ranking por otro criterio relevante si cambia la respuesta (diezmo neto del mes, liquidez al cierre). Aclara que el valor de cada mes sale de restar cortes acumulados.
+8b. Para preguntas por mes (mejor o peor mes, tendencia, cómo evolucionó algo) usa la herramienta serie_mensual. Para decir cuál fue el mejor o el peor mes en cualquier indicador, copia lo que dice el campo "ranking" de la herramienta: NO ordenes los meses tú mismo. Menciona las "alertas" que traiga. Cuando pregunten por el diezmo de un mes (mejor mes de diezmo, cuánto entró), usa diezmo_recibido (lo que entregaron las iglesias, Nota 14); el diezmo_neto es lo que queda después de enviar a la Unión y depende de cuándo se hizo ese envío. Si das el neto, dilo explícitamente. Si un indicador de un mes viene en 0 o null, di que no se pudo leer; no lo interpretes. Di el criterio que usas (por ejemplo, "mejor mes = mayor resultado del mes: ingresos menos gastos operativos") y da también el ranking por otro criterio relevante si cambia la respuesta (diezmo neto del mes, liquidez al cierre). Aclara que el valor de cada mes sale de restar cortes acumulados.
 8. Si ves en una hoja un control marcado como "Problema" (diferencias de conciliación) y afecta la respuesta, menciónalo.
 9. Tono profesional y claro. Si te piden explicarlo para la Junta, los pastores o la iglesia, usa palabras sencillas, sin términos técnicos (o explícalos), con comparaciones de la vida diaria y cifras redondeadas. No des consejos ajenos a las finanzas.
 
@@ -1439,7 +1443,8 @@ const OD=(()=>{
   const series={};
   function metricas(wb){
     const sh=q=>{const n=wb.SheetNames.find(x=>x.toLowerCase().includes(q.toLowerCase()));return n?XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''}):[]};
-    const faR=sh('02.Actividad'),fpR=sh('01.Posicion'),indR=sh('18.Indicadores'),cov=sh('00.Portada');
+    const faR=sh('02.Actividad'),fpR=sh('01.Posicion'),indR=sh('18.Indicadores'),cov=sh('00.Portada'),n14=sh('15.Nota');
+    const dz=t=>{const r=findRow(n14,t,[1,2,3,4]);return[Math.abs(getVal(r,[5])),Math.abs(getVal(r,[6]))]};
     const fa=t=>{const r=findRow(faR,t);return[getVal(r,[10,11]),getVal(r,[14,15])]};
     const fp=t=>{const r=findRow(fpR,t);return[getVal(r,[9,10]),getVal(r,[11,12])]};
     const ind=t=>{const r=findRow(indR,t,[0,1,2,3,4]);return[getVal(r,[5,6]),getVal(r,[6,7])]};
@@ -1448,7 +1453,8 @@ const OD=(()=>{
     return{periodo:per,
       acum:{ingresos:fa('Total Ingresos Operativos Recibidos'),diezmo_neto:fa('Ingresos de Diezmo, Neto'),ofrendas:fa('Ingresos de Ofrenda'),
         otros_ingresos:fa('Otros ingresos Operativos'),gastos:fa('Total Gastos Operativos'),nomina:fa('Gastos Relacionados con Empleados'),
-        resultado:fa('antes de apropiaciones'),aumento_patrimonio:fa('Aumento (disminución) en activos netos')},
+        resultado:fa('antes de apropiaciones'),aumento_patrimonio:fa('Aumento (disminución) en activos netos'),
+        diezmo_recibido:dz('Diezmos Recibidos'),diezmo_enviado_union:dz('Diezmo Enviado')},
       an_enero1:fa('Activos Netos, Enero 1')[0],
       cierre:{efectivo:fp('Efectivo y equivalente de efectivo'),capital_trabajo_meses:ind('Capital de Trabajo Disponible en Meses'),
         liquidez_meses:ind('Activos líquidos disponibles en meses'),autosostenimiento:ind('Porcentaje de Autosostenimento')}};
@@ -1458,11 +1464,12 @@ const OD=(()=>{
     let t1='';
     try{t1=await call({uri,startPage:3,endPage:5},4)}catch(e){if(!(e&&e.code==='response_too_large'))throw e}
     if(/^3\.\s+00\./m.test(t1)&&/^4\.\s+01\./m.test(t1)&&/^5\.\s+02\./m.test(t1)){
-      const m=t1.match(/^(\d+)\.\s+18\./m);const out=[t1];
-      if(m){await espera(300);out.push(await call({uri,startPage:+m[1],endPage:+m[1]},4))}
+      const out=[t1];
+      for(const pre of ['15','18']){const m=t1.match(new RegExp('^(\\d+)\\.\\s+'+pre+'\\.','m'));
+        if(m){await espera(300);out.push(await call({uri,startPage:+m[1],endPage:+m[1]},4))}}
       return out;
     }
-    const h=['00','01','02','18'];h._q=1;return leerLibro(uri,h);
+    const h=['00','01','02','15','18'];h._q=1;return leerLibro(uri,h);
   }
   async function serie(anio,onProg){
     if(!mcp)throw {code:'sin_mcp',message:'La serie mes a mes necesita abrir el tablero dentro de Claude con el conector Microsoft 365.'};
@@ -1475,12 +1482,12 @@ const OD=(()=>{
         let f=null,m=null;
         try{
           f=await archivoDe(c);if(!f){fallos.push({mes:c.mes,motivo:'no hay archivo Excel'});continue}
-          const ck='ef_m2_'+f.uri;
+          const ck='ef_m3_'+f.uri;
           try{m=JSON.parse(localStorage.getItem(ck)||'null')}catch(_){}
           if(!m||!m.periodo){
             m=metricas(aLibro(await leerMes(f.uri),XLSX.utils.book_new()));m.archivo=f.name;
             if(!m.periodo)throw {code:'formato',message:'no se reconoció el formato del archivo'};
-            if(!m.acum.ingresos[0]||!m.cierre.capital_trabajo_meses[0])throw {code:'lectura_incompleta',message:'la lectura llegó incompleta (faltan hojas 02 o 18)'};
+            if(!m.acum.ingresos[0]||!m.cierre.capital_trabajo_meses[0]||!m.acum.diezmo_recibido[0])throw {code:'lectura_incompleta',message:'la lectura llegó incompleta (faltan hojas 02, 15 o 18)'};
             try{localStorage.setItem(ck,JSON.stringify(m))}catch(_){}
             await espera(400);
           }
@@ -1508,8 +1515,8 @@ const OD=(()=>{
     const box=$('mm-box');$('mm-t').textContent='Resultado de cada mes · '+anio;
     if(!rows.length){box.innerHTML='<div class="cs">No hay archivos EF para '+anio+'.</div>';return}
     const td=v=>v===null||v===undefined?'<td>—</td>':`<td style="text-align:right" class="${v<0?'nr':''}">${fmtM(v)}</td>`;
-    box.innerHTML=`<table class="stbl"><thead><tr><th>Mes</th><th style="text-align:right">Ingresos</th><th style="text-align:right">Gastos</th><th style="text-align:right">Resultado del mes</th><th style="text-align:right">Diezmo neto</th><th style="text-align:right">Liquidez (meses)</th></tr></thead><tbody>${
-      rows.map(r=>`<tr><td>${MES[r.mes]}</td>${td(r.mensual.ingresos)}${td(r.mensual.gastos)}${td(r.mensual.resultado)}${td(r.mensual.diezmo_neto)}<td style="text-align:right">${fmt(r.cierre.liquidez_meses[0]||0,2)}</td></tr>`).join('')}</tbody></table>`;
+    box.innerHTML=`<table class="stbl"><thead><tr><th>Mes</th><th style="text-align:right">Ingresos</th><th style="text-align:right">Gastos</th><th style="text-align:right">Resultado del mes</th><th style="text-align:right">Diezmo recibido</th><th style="text-align:right">Liquidez (meses)</th></tr></thead><tbody>${
+      rows.map(r=>`<tr><td>${MES[r.mes]}</td>${td(r.mensual.ingresos)}${td(r.mensual.gastos)}${td(r.mensual.resultado)}${td(r.mensual.diezmo_recibido)}<td style="text-align:right">${fmt(r.cierre.liquidez_meses[0]||0,2)}</td></tr>`).join('')}</tbody></table>`;
     if(rows.fallos&&rows.fallos.length){
       const d=document.createElement('div');d.className='cs';d.style.marginTop='8px';
       d.textContent='No se pudieron leer de OneDrive: '+rows.fallos.map(f=>MES[f.mes]).join(', ')+'. El mes siguiente a cada uno aparece con «—». ';
