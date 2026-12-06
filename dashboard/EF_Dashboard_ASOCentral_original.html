@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Estados Financieros — Asociación Central IASD</title>
+<style>
+@font-face { font-family:'Adven Sans'; src:url('https://adventist.design/fonts/adven-sans/AdvenSans-Regular.woff2') format('woff2'); font-weight:400 }
+@font-face { font-family:'Adven Sans'; src:url('https://adventist.design/fonts/adven-sans/AdvenSans-Bold.woff2') format('woff2');    font-weight:700 }
+@font-face { font-family:'Adven Sans'; src:url('https://adventist.design/fonts/adven-sans/AdvenSans-Light.woff2') format('woff2');   font-weight:300 }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root {
+  --teal:#3e8391; --teal-d:#2d6470; --teal-l:#eaf4f6;
+  --orange:#ffa92d; --orange-d:#e36520;
+  --green:#4d7549; --green-l:#edf4ec;
+  --red:#c0392b;   --red-l:#fdf0ee;
+  --yellow:#f39c12;--yel-l:#fef9ec;
+  --white:#fff;    --black:#000;
+  --g1:#f7f8f9; --g2:#ebebeb; --g3:#b0b8c1; --g4:#6c7a89;
+  --font:'Adven Sans','Nunito',system-ui,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--g1);color:var(--black);font-size:14px;line-height:1.5}
+
+/* HEADER */
+.hdr{background:var(--teal);color:#fff;padding:13px 26px;display:flex;align-items:center;gap:13px;position:sticky;top:0;z-index:100;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.hdr-logo{width:48px;height:48px;border-radius:50%;background:white;padding:3px;flex-shrink:0;object-fit:contain;display:block}
+.hdr-logo-svg{width:48px;height:48px;border-radius:50%;background:white;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.hdr-text{flex:1}
+.hdr-title{font-size:18px;font-weight:800;line-height:1.2}
+.hdr-sub{font-size:11px;font-weight:300;opacity:.85;text-transform:uppercase;letter-spacing:.5px}
+.hdr-badge{background:var(--orange);color:#000;font-weight:700;font-size:12px;padding:4px 13px;border-radius:20px;white-space:nowrap;display:none}
+.btn-up{background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.5);color:#fff;font-family:var(--font);font-size:12px;font-weight:600;padding:7px 14px;border-radius:8px;cursor:pointer;transition:.2s;white-space:nowrap}
+.btn-up:hover{background:rgba(255,255,255,.28)}
+#fi{display:none}
+
+/* TABS */
+.tabs{display:none;background:#fff;border-bottom:2px solid var(--g2);padding:0 26px;position:sticky;top:76px;z-index:90;overflow-x:auto}
+.tabs-inner{display:flex;gap:1px;min-width:max-content}
+.tab{padding:11px 16px;font-size:13px;font-weight:600;color:var(--g4);cursor:pointer;border-bottom:3px solid transparent;transition:.15s;white-space:nowrap}
+.tab:hover{color:var(--teal)}.tab.active{color:var(--teal);border-bottom-color:var(--teal)}
+
+/* WELCOME */
+#welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:72vh;gap:20px;padding:40px 28px;text-align:center}
+.wlc-ico{width:76px;height:76px;background:var(--teal-l);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:34px}
+.wlc-t{font-size:22px;font-weight:800;color:var(--teal)}
+.wlc-s{font-size:14px;color:var(--g4);max-width:420px}
+.wlc-btn{background:var(--teal);color:#fff;border:none;font-family:var(--font);font-size:15px;font-weight:700;padding:12px 28px;border-radius:10px;cursor:pointer}
+.wlc-btn:hover{background:var(--teal-d)}
+.wlc-note{font-size:12px;color:var(--g3);max-width:360px}
+
+/* PANELS */
+.panel{display:none;padding:20px 26px 40px}
+.panel.active{display:block}
+
+/* SECTION TITLE */
+.st{font-size:11px;font-weight:700;color:var(--g4);text-transform:uppercase;letter-spacing:1px;margin:22px 0 11px;display:flex;align-items:center;gap:8px}
+.st::after{content:'';flex:1;height:1px;background:var(--g2)}
+
+/* KPI */
+.kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.kpi{background:#fff;border-radius:12px;padding:16px 14px 12px;border:1.5px solid var(--g2);border-top-width:3px}
+.kpi-lbl{font-size:10px;color:var(--g4);font-weight:600;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px}
+.kpi-val{font-size:19px;font-weight:800;line-height:1.1;margin-bottom:4px;word-break:break-all}
+.neg{color:var(--red)}.pos{color:var(--green)}
+.kpi-d{font-size:11px;font-weight:600}
+.up{color:var(--green)}.dn{color:var(--red)}
+.kpi-prev{font-size:10px;color:var(--g3);margin-left:3px}
+
+/* GRIDS */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.g32{display:grid;grid-template-columns:3fr 2fr;gap:14px}
+
+/* CARD */
+.card{background:#fff;border-radius:12px;padding:18px;border:1.5px solid var(--g2)}
+.ct{font-size:13px;font-weight:700;margin-bottom:3px}
+.cs{font-size:11px;color:var(--g4);margin-bottom:13px}
+.ch canvas{max-height:220px}
+.cht canvas{max-height:270px}
+
+/* SEMAFORO */
+.stbl{width:100%;border-collapse:collapse}
+.stbl th{font-size:10px;font-weight:700;color:var(--g4);text-transform:uppercase;letter-spacing:.5px;padding:7px 10px;text-align:left;border-bottom:2px solid var(--g2)}
+.stbl td{padding:9px 10px;font-size:13px;border-bottom:1px solid var(--g2);vertical-align:middle}
+.stbl tr:last-child td{border-bottom:none}
+.stbl tr:hover td{background:var(--g1)}
+.in{font-weight:600}.id{font-size:11px;color:var(--g4)}
+.bv{background:var(--green-l);color:var(--green);font-weight:700;padding:3px 10px;border-radius:20px;font-size:12px}
+.br{background:var(--red-l);color:var(--red);font-weight:700;padding:3px 10px;border-radius:20px;font-size:12px}
+.ba{background:var(--yel-l);color:#a0720a;font-weight:700;padding:3px 10px;border-radius:20px;font-size:12px}
+.nv{color:var(--green);font-weight:700}.nr{color:var(--red);font-weight:700}.na{color:var(--yellow);font-weight:700}
+
+/* DIEZMO BARS */
+.dtb{margin-bottom:9px}
+.dtb-l{display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;font-weight:600}
+.dtb-t{background:var(--g2);border-radius:4px;height:9px;overflow:hidden}
+.dtb-f{height:100%;border-radius:4px}
+.dt-alert{background:var(--red-l);border:1px solid #e8a09a;border-radius:8px;padding:8px 12px;font-size:12px;color:var(--red);font-weight:600;margin-bottom:11px}
+.dt-hdr{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:13px;padding-bottom:11px;border-bottom:1px solid var(--g2)}
+.dtv{font-size:14px;font-weight:800;color:var(--teal)}
+.dtl{font-size:10px;color:var(--g4);text-transform:uppercase;letter-spacing:.4px}
+
+/* AFO TABLES */
+.afo-sec{margin-bottom:24px}
+.afo-hdr{font-size:12px;font-weight:700;color:#fff;background:var(--teal);padding:8px 12px;border-radius:6px 6px 0 0}
+.afo-tbl{width:100%;border-collapse:collapse;border:1px solid var(--g2);border-top:none;font-size:12px}
+.afo-tbl th{font-size:10px;font-weight:700;color:var(--g4);text-transform:uppercase;padding:6px 10px;text-align:right;background:var(--g1);border-bottom:1px solid var(--g2)}
+.afo-tbl th:first-child{text-align:left}
+.afo-tbl td{padding:7px 10px;border-bottom:1px solid #f0f0f0;text-align:right}
+.afo-tbl td:first-child{text-align:left;padding-left:14px;max-width:260px}
+.afo-tbl tr:hover td{background:var(--g1)}
+.afo-tbl tr:last-child td{border-bottom:none}
+.tot td{font-weight:700;background:var(--teal-l);color:var(--teal-d);border-top:1.5px solid var(--teal)}
+.tot td:first-child{color:var(--teal-d)}
+.db{font-size:10px;font-weight:600;padding:1px 5px;border-radius:8px;margin-left:3px;display:inline-block}
+.db-u{background:var(--green-l);color:var(--green)}
+.db-d{background:var(--red-l);color:var(--red)}
+
+/* AFO OVERVIEW TABS */
+.afo-filter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.afo-filter button{background:#fff;border:1.5px solid var(--g2);color:var(--g4);font-family:var(--font);font-size:11px;font-weight:600;padding:5px 12px;border-radius:20px;cursor:pointer;transition:.15s}
+.afo-filter button.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.afo-search{border:1.5px solid var(--g2);border-radius:8px;padding:7px 12px;font-family:var(--font);font-size:12px;width:260px;outline:none}
+.afo-search:focus{border-color:var(--teal)}
+
+/* LOADING */
+#loading{display:none;position:fixed;inset:0;background:rgba(62,131,145,.88);z-index:999;align-items:center;justify-content:center;flex-direction:column;gap:13px;color:#fff;font-size:15px;font-weight:600}
+.spin{width:36px;height:36px;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.footer{padding:11px 26px;border-top:1px solid var(--g2);font-size:11px;color:var(--g3);display:none;justify-content:space-between;flex-wrap:wrap;gap:8px;background:#fff}
+
+@media(max-width:1100px){
+  .kpi-grid{grid-template-columns:repeat(3,1fr)}
+  .g2,.g32{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="spin"></div><div>Procesando estados financieros…</div></div>
+
+<header class="hdr">
+  <img class="hdr-logo" src="data:image/png;base64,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" alt="IASD Logo">
+  <div class="hdr-text">
+    <div class="hdr-title">ASOCIACIÓN CENTRAL — Estados Financieros</div>
+    <div class="hdr-sub">Iglesia Adventista del Séptimo Día</div>
+  </div>
+  <span class="hdr-badge" id="hdr-badge"></span>
+  <button class="btn-up" onclick="document.getElementById('fi').click()">📂 Cargar Excel</button>
+  <input type="file" id="fi" accept=".xlsx,.xls" onchange="loadFile(event)">
+</header>
+
+<nav class="tabs" id="tabs">
+  <div class="tabs-inner">
+    <div class="tab active" onclick="showP('p-res',this)">📊 Resumen</div>
+    <div class="tab" onclick="showP('p-act',this)">📈 Actividad</div>
+    <div class="tab" onclick="showP('p-ind',this)">🚦 Indicadores</div>
+    <div class="tab" onclick="showP('p-dt',this)">⛪ Diezmo</div>
+    <div class="tab" onclick="showP('p-afo',this)">📋 Anexos AFO</div>
+    <div class="tab" onclick="showP('p-afos',this)">🏦 Fondos Asignados</div>
+  </div>
+</nav>
+
+<div id="welcome">
+  <div class="wlc-ico">📊</div>
+  <div class="wlc-t">Dashboard de Estados Financieros</div>
+  <div class="wlc-s">Carga el archivo Excel mensual del Global Center para visualizar automáticamente todos los indicadores financieros.</div>
+  <button class="wlc-btn" onclick="document.getElementById('fi').click()">📂 Cargar Estados Financieros (.xlsx)</button>
+  <div class="wlc-note">Formato: EF COL 2024 — Global GC v2.2 · Asociación Central (AGUC11)</div>
+</div>
+
+<!-- PANELS -->
+<div class="panel active" id="p-res">
+  <div class="st">Resumen Ejecutivo</div>
+  <div class="kpi-grid" id="kpi-grid"></div>
+  <div class="st">Posición Financiera &amp; Composición de Gastos</div>
+  <div class="g2">
+    <div class="card">
+      <div class="ct">Posición Financiera Comparativa</div>
+      <div class="cs">2026 vs 2025 · cifras en millones de pesos COP</div>
+      <div class="ch"><canvas id="ch-bal"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ct">Composición de Gastos Operativos 2026</div>
+      <div class="cs">Distribución por categoría · millones COP</div>
+      <div style="display:flex;gap:12px;align-items:center">
+        <canvas id="ch-gdo" style="max-height:210px;max-width:210px"></canvas>
+        <div id="gdo-leg" style="font-size:11px;flex:1"></div>
+      </div>
+    </div>
+  </div>
+  <div class="st">¿En qué se convirtió el aumento del patrimonio?</div>
+  <div class="card">
+    <div class="ct">Aumento del patrimonio por tipo de fondo</div>
+    <div class="cs">Hoja 03 · el aumento del patrimonio no es dinero disponible: incluye propiedades, obras y donaciones con destino</div>
+    <div id="exc-cont"></div>
+  </div>
+</div>
+
+<div class="panel" id="p-act">
+  <div class="st">Estado de Actividad Financiera</div>
+  <div class="g2">
+    <div class="card">
+      <div class="ct">Ingresos Operativos por Categoría</div>
+      <div class="cs">2026 vs 2025 · millones COP</div>
+      <div class="ch"><canvas id="ch-ing"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ct">Gastos Operativos por Categoría</div>
+      <div class="cs">2026 vs 2025 · millones COP</div>
+      <div class="ch"><canvas id="ch-gst"></canvas></div>
+    </div>
+  </div>
+  <div class="st">Resultado de la Operación y Patrimonio</div>
+  <div class="card" id="res-card"></div>
+</div>
+
+<div class="panel" id="p-ind">
+  <div class="st">Indicadores de Salud Financiera</div>
+  <div class="card">
+    <div class="ct">Semáforo de Indicadores Clave</div>
+    <div class="cs">2026 vs 2025 · umbrales según reglamentación GC</div>
+    <table class="stbl" id="sem-tbl"></table>
+  </div>
+  <div class="st">Capital de Trabajo &amp; Liquidez</div>
+  <div class="g2">
+    <div class="card">
+      <div class="ct">Capital de Trabajo Disponible</div>
+      <div class="cs">Meses de gastos básicos · mínimo recomendado 6 meses</div>
+      <div class="cht"><canvas id="ch-cw"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ct">Activos Líquidos Disponibles</div>
+      <div class="cs">Meses de gastos básicos · mínimo recomendado 3 meses</div>
+      <div class="cht"><canvas id="ch-liq"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="panel" id="p-dt">
+  <div class="st">Responsabilidad por el Uso del Diezmo</div>
+  <div class="g32">
+    <div class="card">
+      <div class="ct">Destino del Diezmo Neto Recibido</div>
+      <div class="cs">% sobre diezmo neto · millones COP</div>
+      <div id="dt-cont"></div>
+    </div>
+    <div class="card">
+      <div class="ct">Flujo del Diezmo</div>
+      <div class="cs">Bruto → Enviado → Neto · millones COP</div>
+      <div class="ch"><canvas id="ch-dtf"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="panel" id="p-afo">
+  <div class="st">Notas Anexas a la Actividad Financiera (AFO)</div>
+  <div id="afo-cont"></div>
+</div>
+
+<div class="panel" id="p-afos">
+  <div class="st">Fondos Asignados (AFOs) — Cambio en Activos Netos</div>
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+    <input class="afo-search" id="afo-search" placeholder="🔍 Buscar fondo…" oninput="filterAFOS()">
+    <div class="afo-filter" id="afo-filter">
+      <button class="on" onclick="setAFOFilter('todos',this)">Todos</button>
+      <button onclick="setAFOFilter('activos',this)">Solo con movimiento</button>
+      <button onclick="setAFOFilter('positivos',this)">Saldo positivo</button>
+      <button onclick="setAFOFilter('negativos',this)">Saldo negativo</button>
+    </div>
+  </div>
+  <div class="card" style="padding:0;overflow:hidden">
+    <table class="afo-tbl" id="afos-tbl" style="font-size:12px">
+      <thead><tr>
+        <th style="text-align:left;width:32%">Fondo Asignado</th>
+        <th id="afo-th-ini">Saldo inicial</th>
+        <th>Ingresos</th>
+        <th>Gastos</th>
+        <th>Transferencias</th>
+        <th id="afo-th-fin">Saldo al corte</th>
+        <th>Variación</th>
+      </tr></thead>
+      <tbody id="afos-body"></tbody>
+      <tfoot id="afos-foot"></tfoot>
+    </table>
+  </div>
+  <div style="font-size:11px;color:var(--g3);margin-top:10px">Fuente: Hoja 03 — Estado Combinado de Cambio en los Activos Netos · Año Actual 2026</div>
+</div>
+
+<footer class="footer" id="footer">
+  <span>Tesorero: Julián Sanabria · Presidente: Alejandro Trejos</span>
+  <span id="ftr-p"></span>
+  <span>Fuente: EF COL 2024 — Global GC v2.2 · AGUC11</span>
+</footer>
+
+<script>
+/* ═══════════════════════════════════════════
+   FORMATO DE NÚMEROS — cifras en millones COP
+   ═══════════════════════════════════════════
+   Regla: mostrar el valor real en millones con
+   suficiente precisión para no perder significado.
+   Ejemplos:
+     3.649.975.681  →  $3.650 M
+       344.289.869  →  $344 M
+        78.066.798  →  $78,1 M
+         7.329.295  →  $7,3 M
+           347.023  →  $0,3 M
+   Si el valor absoluto < 1 millón → mostrar en miles: $347 K
+*/
+function fmtM(v) {
+  if (v === null || v === undefined || isNaN(Number(v))) return '—';
+  v = Number(v);
+  const neg = v < 0;
+  const a = Math.abs(v);
+
+  let str;
+  if (a === 0) {
+    str = '$0';
+  } else if (a < 1e6) {
+    // menos de 1 millón → mostrar en miles
+    const k = a / 1e3;
+    str = '$' + fmt(k, k >= 100 ? 0 : 1) + ' K';
+  } else if (a < 10e6) {
+    // 1M–10M: un decimal
+    str = '$' + fmt(a / 1e6, 1) + ' M';
+  } else if (a < 1000e6) {
+    // 10M–1.000M: sin decimales
+    str = '$' + fmt(a / 1e6, 0) + ' M';
+  } else {
+    // >= 1.000M (miles de millones): mostrar como miles de M con 1 decimal
+    str = '$' + fmt(a / 1e6, 0) + ' M';
+  }
+
+  return neg ? '(' + str + ')' : str;
+}
+
+// Formatear número con separador de miles (punto) y decimales (coma) — estilo colombiano
+function fmt(n, dec) {
+  const parts = Number(n).toFixed(dec).split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return dec > 0 ? parts.join(',') : parts[0];
+}
+
+const fmtP   = v => isNaN(Number(v)) ? '—' : fmt(Number(v)*100, 1) + '%';
+const fmtMes = v => isNaN(Number(v)) ? '—' : fmt(Number(v), 2) + ' meses';
+const fmtX   = v => isNaN(Number(v)) ? '—' : fmt(Number(v), 2) + 'x';
+const dlt    = (a,b) => b ? (a-b)/Math.abs(b) : 0;
+const COLS   = ['#3e8391','#ffa92d','#4d7549','#e36520','#2d6470','#c8a033','#6aaf67','#a05030'];
+const fo     = { family:"'Adven Sans','Nunito',sans-serif", size:10 };
+
+/* ═══ TABS ═══ */
+function showP(id, el) {
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(el) el.classList.add('active');
+}
+
+/* ═══ CHARTS ═══ */
+const charts={};
+function mkC(id,cfg){if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id),cfg)}
+
+const ttM = ctx => ' '+ctx.dataset.label+': '+fmtM(ctx.parsed.y*1e6);
+const rlPlugin = (val,lbl,axis='x') => ({
+  id:'rl'+val,
+  afterDraw(chart){
+    const {ctx,scales}=chart;
+    const px=scales[axis].getPixelForValue(val);
+    const [t,b]=axis==='x'?[scales.y.top,scales.y.bottom]:[scales.x.left,scales.x.right];
+    ctx.save();ctx.beginPath();
+    ctx.moveTo(axis==='x'?px:t, axis==='x'?t-4:px);
+    ctx.lineTo(axis==='x'?px:b, axis==='x'?b+4:px);
+    ctx.strokeStyle='#e36520';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.stroke();
+    ctx.fillStyle='#e36520';ctx.font='10px Nunito';
+    if(axis==='x') ctx.fillText(lbl,px+4,t+11);
+    else ctx.fillText(lbl,t+4,px-4);
+    ctx.restore();
+  }
+});
+
+/* ═══ HELPERS ═══ */
+function findRow(rows,text,cols=[1,2,3,4]){
+  const t=text.toLowerCase();
+  return rows.find(r=>cols.some(c=>{const v=r[c];return v&&String(v).toLowerCase().includes(t)}));
+}
+function getVal(row,cols){
+  if(!row)return 0;
+  for(const c of cols){const v=row[c];if(v!==undefined&&v!==''&&!isNaN(Number(v))&&Number(v)!==0)return Number(v)}
+  return 0;
+}
+
+/* ═══════════════════════════════════════════
+   LOAD FILE
+   ═══════════════════════════════════════════ */
+function loadFile(e){
+  const f=e.target.files[0]; if(!f)return;
+  document.getElementById('loading').style.display='flex';
+  const r=new FileReader();
+  r.onload=ev=>{try{parseAndRender(XLSX.read(ev.target.result,{type:'array'}))}catch(err){alert('Error: '+err.message);document.getElementById('loading').style.display='none'}};
+  r.readAsArrayBuffer(f);
+}
+
+/* ═══════════════════════════════════════════
+   PARSE & RENDER
+   ═══════════════════════════════════════════ */
+function parseAndRender(wb){
+  const sh=q=>{const sn=wb.SheetNames.find(s=>s.toLowerCase().includes(q.toLowerCase()))||'';return sn?XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:''}):[]};
+
+  const cover =sh('00.Portada');
+  const fpR   =sh('01.Posicion');
+  const faR   =sh('02.Actividad');
+  const dtR   =sh('07.Uso');
+  const indR  =sh('18.Indicadores');
+  const afoR  =sh('20.Anexo Actividad');
+  const can26R=sh('03.Cambios Activos Netos Actual');
+
+  /* Period */
+  let periodo='Corte actual';
+  try{
+    const meses=['','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    const pr=cover.find(r=>String(r[7]||'').includes('2026/'));
+    if(pr){const val=String(pr[8]||'');const m=parseInt((val.match(/\/(\d+)/)||[])[1]||0);const y=parseInt((val.match(/(\d{4})\//)||[])[1]||2026);periodo=`${meses[m]||m} ${y}`}
+  }catch(_){}
+
+  /* Extractors */
+  const fp=(txt,cy=[9,10],py=[11,12])=>{const r=findRow(fpR,txt);return{cy:getVal(r,cy),py:getVal(r,py)}};
+  const fa=(txt,cy=[10,11],py=[14,15])=>{const r=findRow(faR,txt);return{cy:getVal(r,cy),py:getVal(r,py)}};
+  const ind=(txt,cy=[5,6],py=[6,7])=>{const r=findRow(indR,txt,[0,1,2,3,4]);return{cy:getVal(r,cy),py:getVal(r,py)}};
+  const dt=txt=>{const r=findRow(dtR,txt,[0,1,2,3,4,5]);return getVal(r,[4,5,6,7])};
+  const afo=txt=>{const r=findRow(afoR,txt,[0,1,2,3,4,5]);return{cy:getVal(r,[10,11]),py:getVal(r,[12,13])}};
+
+  /* ── POSICIÓN FINANCIERA ── */
+  const ef=fp('Efectivo y equivalente de efectivo');
+  const inv=fp('Inversiones (Nota 4)');
+  const acte=fp('Total Activos Corrientes');
+  const afij=fp('Total Activos Fijos');
+  const atot=fp('Total Activos');
+  const pcte=fp('Total Pasivos Corrientes');
+  const ptot=fp('Total Pasivos');
+  const aneto=fp('Total Activos Netos');
+
+  /* ── ACTIVIDAD FINANCIERA ── */
+  const dzn=fa('Ingresos de Diezmo, Neto');
+  const ofrI=fa('Ingresos de Ofrenda');
+  const invI=fa('Ingresos de Inversiones');
+  const otI=fa('Otros ingresos Operativos');
+  const totI=fa('Total Ingresos Operativos Recibidos');
+  const gEmp=fa('Gastos Relacionados con Empleados');
+  const gVia=fa('Gastos de Viaje');
+  const gPro=fa('Gastos de programas');
+  const gAdm=fa('Gastos Administrativos');
+  const gOfi=fa('Gastos de Oficina');
+  const gGen=fa('Gastos Generales');
+  const gPla=fa('Gastos de operacion de Planta');
+  const totG=fa('Total Gastos Operativos');
+  const incr=fa('Incremento (dismin.) antes de apropiaciones');
+  const resF=fa('Aumento (disminución) en activos netos');
+
+  /* ── DIEZMO ── */
+  const dtRec=dt('Diezmo recibido de miembros');
+  const dtOt =dt('diezmo recibido de otras fuentes');
+  const dtEnv=dt('Porcentaje de Diezmo enviado');
+  const dtNet=dt('Diezmo Neto Recibido')||dzn.cy;
+  const dtPas=dt('Pastores, evangelistas');
+  const dtOfc=dt('Operación de Oficinas');
+  const dtEdu=dt('Educación Primaria');
+  const dtEvg=dt('Evangelismo Directo');
+  const dtMed=dt('Difusión en Medios');
+  const dtRet=dt('Fondo de Retiro');
+  const dtOts=dt('Otros');
+  const dtTot=dt('Total Diezmo Utilizado');
+  const dtDef=dt('Exceso/(Déficit)')||dt('xcess');
+
+  /* ── INDICADORES ── */
+  const cwM=ind('Capital de Trabajo Disponible en Meses');
+  const lqM=ind('Activos líquidos disponibles en meses');
+  const cwD=ind('Capital de Trabajo Disponible');
+  const lqD=ind('Activos Líquidos Disponibles');
+  const autoI=ind('Ingresos Propios Diezmos');
+  const autoG=ind('Gastos Propios Diezmos');
+  const autoP=ind('Porcentaje de Autosostenimento');
+
+  const razonC={cy:acte.cy&&pcte.cy?acte.cy/pcte.cy:0,py:acte.py&&pcte.py?acte.py/pcte.py:0};
+  const autoPc={cy:autoP.cy||(autoG.cy?autoI.cy/autoG.cy:0),py:autoP.py||(autoG.py?autoI.py/autoG.py:0)};
+  const nomPc ={cy:totI.cy?gEmp.cy/totI.cy:0,py:totI.py?gEmp.py/totI.py:0};
+  const capT  ={cy:acte.cy-pcte.cy,py:acte.py-pcte.py};
+
+  /* ════════════ PARSE AFOs (hoja 03) ════════════
+     Columnas confirmadas con openpyxl (índice base-0):
+       col 2  = nombre del fondo
+       col 3  = Saldo Enero 1, 2026
+       col 5  = Ingresos
+       col 7  = Gastos
+       col 9  = Transferencias No Asignado/Asignado
+       col 11 = Transferencias Operativo/Planta
+       col 13 = Saldo final al mes de corte (el título se lee de la hoja)
+  */
+  const n = v => (v === null || v === undefined || v === '') ? 0 : Number(v) || 0;
+  /* Títulos de saldo inicial/final tomados de la hoja (ej. "Enero 1, 2026" / "Agosto 31, 2026") */
+  const hdrR=can26R.find(r=>/enero\s+1/i.test(String(r[3]||'')));
+  if(hdrR){
+    document.getElementById('afo-th-ini').textContent='Saldo '+String(hdrR[3]).trim();
+    if(hdrR[13]) document.getElementById('afo-th-fin').textContent='Saldo '+String(hdrR[13]).trim();
+  }
+  /* Fondos asignados: todas las filas entre "Total No Asignado" y "Total Asignado" */
+  const afosData=[];
+  let inBlock=false;
+  for(const r of can26R){
+    const lbl=String(r[2]||r[1]||'').trim();
+    if(!lbl)continue;
+    if(lbl==='Total No Asignado'){inBlock=true;continue}
+    if(lbl==='Total Asignado'){inBlock=false;break}
+    if(!inBlock||lbl==='Asignado')continue;
+    const sIni = n(r[3]);
+    const sIng = n(r[5]);
+    const sGas = n(r[7]);
+    const sTra = n(r[9]) + n(r[11]);   // suma ambas columnas de transferencias
+    const sFin = n(r[13]);              // columna 13 = saldo final
+    if(sIni===0&&sIng===0&&sGas===0&&sTra===0&&sFin===0)continue;
+    afosData.push({lbl,sIni,sIng,sGas,sTra,sFin});
+  }
+
+  /* ════════════ SHOW UI ════════════ */
+  document.getElementById('welcome').style.display='none';
+  document.getElementById('tabs').style.display='block';
+  document.getElementById('footer').style.display='flex';
+  const badge=document.getElementById('hdr-badge');
+  badge.style.display='block';badge.textContent=periodo;
+  document.getElementById('ftr-p').textContent=periodo;
+  document.getElementById('loading').style.display='none';
+
+  /* ── KPIs ── */
+  const kpis=[
+    {l:'Total Activos',        v:atot.cy,  p:atot.py,  c:'#3e8391'},
+    {l:'Patrimonio Neto',      v:aneto.cy, p:aneto.py, c:'#ffa92d'},
+    {l:'Ingresos Operativos',  v:totI.cy,  p:totI.py,  c:'#4d7549'},
+    {l:'Aumento del Patrimonio',v:resF.cy,  p:resF.py,  c:'#e36520',sign:true},
+    {l:'Capital de Trabajo',   v:capT.cy,  p:capT.py,  c:'#3e8391'},
+  ];
+  const kg=document.getElementById('kpi-grid');
+  kg.innerHTML='';
+  kpis.forEach(k=>{
+    const d=dlt(k.v,k.p);const up=d>=0;
+    const vc=k.sign?(k.v>=0?'pos':'neg'):'';
+    const el=document.createElement('div');
+    el.className='kpi';el.style.borderTopColor=k.c;
+    el.innerHTML=`<div class="kpi-lbl">${k.l}</div>
+      <div class="kpi-val ${vc}">${fmtM(k.v)}</div>
+      <div class="kpi-d ${up?'up':'dn'}">${up?'↑':'↓'} ${fmt(Math.abs(d*100),1)}%<span class="kpi-prev">vs ${fmtM(k.p)}</span></div>`;
+    kg.appendChild(el);
+  });
+
+  /* ── Descomposición del resultado por tipo de fondo (hoja 03) ── */
+  const cRow=t=>can26R.find(r=>String(r[2]||'').trim()===t);
+  const cv=r=>({ini:n(r&&r[3]),ing:n(r&&r[5]),gas:n(r&&r[7]),tAsg:n(r&&r[9]),tPla:n(r&&r[11]),fin:n(r&&r[13])});
+  const fNA=cv(cRow('Total No Asignado')),fAS=cv(cRow('Total Asignado')),fPL=cv(cRow('Total fondo de Planta'));
+  const exR=[
+    {l:'Dinero de libre destinación',f:fNA,
+     d:`Ingresos ${fmtM(fNA.ing)} − gastos ${fmtM(fNA.gas)} + traslados desde AFOs ${fmtM(fNA.tAsg)} − traslado a planta ${fmtM(Math.abs(fNA.tPla))}. Es el único dinero de libre destinación.`},
+    {l:'Donaciones con destino por ejecutar (AFOs)',f:fAS,
+     d:`Donaciones con destino específico: recibidas ${fmtM(fAS.ing)}, gastadas ${fmtM(fAS.gas)}. Ya están comprometidas con su propósito.`},
+    {l:'Propiedades y obras (fondo de planta)',f:fPL,
+     d:`Traslado desde operativo ${fmtM(fPL.tPla)} + donaciones de capital ${fmtM(fPL.ing)} − depreciación y otros ${fmtM(fPL.gas)}. Es patrimonio en activos fijos, no efectivo.`},
+  ];
+  const exTot=exR.reduce((a,x)=>a+(x.f.fin-x.f.ini),0);
+  document.getElementById('exc-cont').innerHTML=`<table class="stbl"><thead><tr><th>Tipo de fondo</th><th style="text-align:right">Saldo inicial</th><th style="text-align:right">Variación</th><th style="text-align:right">Saldo al corte</th></tr></thead><tbody>
+    ${exR.map(x=>{const v=x.f.fin-x.f.ini;return`<tr><td><div class="in">${x.l}</div><div class="id">${x.d}</div></td>
+      <td style="text-align:right">${fmtM(x.f.ini)}</td><td style="text-align:right" class="${v>=0?'nv':'nr'}">${v>=0?'+':''}${fmtM(v)}</td><td style="text-align:right">${fmtM(x.f.fin)}</td></tr>`}).join('')}
+    <tr><td><div class="in">Aumento del patrimonio</div></td><td></td><td style="text-align:right" class="${exTot>=0?'nv':'nr'}">${exTot>=0?'+':''}${fmtM(exTot)}</td><td></td></tr>
+  </tbody></table>`;
+
+  /* ── Chart Balance ── */
+  const M=v=>v/1e6;
+  mkC('ch-bal',{type:'bar',data:{
+    labels:['Act. Corrientes','Act. Fijos','Total Activos','Total Pasivos','Patrimonio'],
+    datasets:[
+      {label:'2026',data:[acte,afij,atot,ptot,aneto].map(x=>M(x.cy)),backgroundColor:'#3e8391',borderRadius:4},
+      {label:'2025',data:[acte,afij,atot,ptot,aneto].map(x=>M(x.py)),backgroundColor:'#ffa92d',borderRadius:4}
+    ]
+  },options:{responsive:true,plugins:{legend:{position:'top',labels:{font:fo}},tooltip:{callbacks:{label:ttM}}},
+    scales:{y:{ticks:{callback:v=>fmtM(v*1e6),font:fo},grid:{color:'#f0f0f0'}},x:{ticks:{font:fo}}}}});
+
+  /* ── Chart Gastos Donut ── */
+  const gL=['Empleados','Viajes','Programas','Adm.','Oficina','Generales','Planta'];
+  const gV=[gEmp,gVia,gPro,gAdm,gOfi,gGen,gPla].map(x=>M(x.cy));
+  const gSum=gV.reduce((a,b)=>a+b,0);
+  mkC('ch-gdo',{type:'doughnut',data:{labels:gL,datasets:[{data:gV,backgroundColor:COLS,borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,cutout:'55%',plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${fmtM(ctx.parsed*1e6)} (${fmt(ctx.parsed/gSum*100,1)}%)`}}}}});
+  document.getElementById('gdo-leg').innerHTML=gL.map((l,i)=>`
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px">
+      <span style="width:10px;height:10px;border-radius:2px;background:${COLS[i]};flex-shrink:0;display:inline-block"></span>
+      <span style="flex:1">${l}</span><span style="font-weight:700">${fmt(gV[i]/gSum*100,0)}%</span>
+    </div>`).join('');
+
+  /* ── Charts Actividad ── */
+  mkC('ch-ing',{type:'bar',data:{
+    labels:['Diezmo Neto','Ofrendas','Inversiones','Otros'],
+    datasets:[
+      {label:'2026',data:[dzn,ofrI,invI,otI].map(x=>M(x.cy)),backgroundColor:'#3e8391',borderRadius:4},
+      {label:'2025',data:[dzn,ofrI,invI,otI].map(x=>M(x.py)),backgroundColor:'#ffa92d',borderRadius:4}
+    ]
+  },options:{responsive:true,plugins:{legend:{position:'top',labels:{font:fo}},tooltip:{callbacks:{label:ttM}}},
+    scales:{y:{ticks:{callback:v=>fmtM(v*1e6),font:fo},grid:{color:'#f0f0f0'}},x:{ticks:{font:fo}}}}});
+
+  mkC('ch-gst',{type:'bar',data:{
+    labels:['Empleados','Viajes','Programas','Adm.','Oficina','Generales','Planta'],
+    datasets:[
+      {label:'2026',data:[gEmp,gVia,gPro,gAdm,gOfi,gGen,gPla].map(x=>M(x.cy)),backgroundColor:'#e36520',borderRadius:4},
+      {label:'2025',data:[gEmp,gVia,gPro,gAdm,gOfi,gGen,gPla].map(x=>M(x.py)),backgroundColor:'#ffa92d',borderRadius:4}
+    ]
+  },options:{responsive:true,plugins:{legend:{position:'top',labels:{font:fo}},tooltip:{callbacks:{label:ttM}}},
+    scales:{y:{ticks:{callback:v=>fmtM(v*1e6),font:fo},grid:{color:'#f0f0f0'}},x:{ticks:{font:fo}}}}});
+
+  /* Resultado card */
+  document.getElementById('res-card').innerHTML=`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:13px">
+    ${[{l:'Ingresos Totales',v:totI.cy,p:totI.py},{l:'Gastos Totales',v:totG.cy,p:totG.py,inv:true},{l:'Resultado de la Operación',v:incr.cy,p:incr.py,s:true},{l:'Aumento del Patrimonio',v:resF.cy,p:resF.py,s:true}]
+    .map(item=>{const d=dlt(item.v,item.p);const up=item.inv?d<=0:d>=0;
+      return`<div style="background:${item.s&&item.v<0?'var(--red-l)':'var(--teal-l)'};border-radius:10px;padding:15px;border-left:4px solid ${item.s&&item.v<0?'var(--red)':'var(--teal)'}">
+        <div style="font-size:10px;color:var(--g4);text-transform:uppercase;font-weight:700;margin-bottom:5px">${item.l}</div>
+        <div style="font-size:18px;font-weight:800;color:${item.s&&item.v<0?'var(--red)':'var(--teal-d)'}">${fmtM(item.v)}</div>
+        <div style="font-size:11px;color:${up?'var(--green)':'var(--red)'};font-weight:600;margin-top:3px">${up?'↑':'↓'} ${fmt(Math.abs(d*100),1)}% vs ${fmtM(item.p)}</div>
+      </div>`;}).join('')}
+  </div>`;
+
+  /* ── Semáforo ── */
+  const sf=(v,thr)=>thr.find(t=>(t.min===undefined||v>=t.min)&&(t.max===undefined||v<t.max))||{cl:'ba',lbl:'⚠️ Revisar'};
+  const sR=[
+    {n:'Razón Corriente',d:'Activos Corrientes / Pasivos Corrientes',v26:fmtX(razonC.cy),v25:fmtX(razonC.py),min:'≥ 1,5x',
+     st:sf(razonC.cy,[{min:2,cl:'bv',lbl:'✅ Saludable'},{min:1.5,max:2,cl:'ba',lbl:'⚠️ Aceptable'},{max:1.5,cl:'br',lbl:'🔴 Crítico'}]),
+     nc:razonC.cy>=2?'nv':razonC.cy>=1.5?'na':'nr'},
+    {n:'Capital de Trabajo (meses)',d:'Gastos básicos cubiertos · req. mín. 6 meses',v26:fmtMes(cwM.cy),v25:fmtMes(cwM.py),min:'≥ 6 meses',
+     st:sf(cwM.cy,[{min:6,cl:'bv',lbl:'✅ Saludable'},{min:4,max:6,cl:'ba',lbl:'⚠️ Bajo el mínimo'},{max:4,cl:'br',lbl:'🔴 Crítico'}]),
+     nc:cwM.cy>=6?'nv':cwM.cy>=4?'na':'nr'},
+    {n:'Liquidez (activos líquidos)',d:'Gastos básicos cubiertos · req. mín. 3 meses',v26:fmtMes(lqM.cy),v25:fmtMes(lqM.py),min:'≥ 3 meses',
+     st:sf(lqM.cy,[{min:3,cl:'bv',lbl:'✅ Saludable'},{min:2,max:3,cl:'ba',lbl:'⚠️ Bajo el mínimo'},{max:2,cl:'br',lbl:'🔴 Crítico'}]),
+     nc:lqM.cy>=3?'nv':lqM.cy>=2?'na':'nr'},
+    {n:'Autosostenimiento',d:'Ingresos propios diezmo / Gastos propios diezmo',v26:fmtP(autoPc.cy),v25:fmtP(autoPc.py),min:'≥ 100%',
+     st:sf(autoPc.cy,[{min:1,cl:'bv',lbl:'✅ Autosostenible'},{min:.9,max:1,cl:'ba',lbl:'⚠️ Requiere atención'},{max:.9,cl:'br',lbl:'🔴 Déficit estructural'}]),
+     nc:autoPc.cy>=1?'nv':autoPc.cy>=.9?'na':'nr'},
+    {n:'Nómina / Ingresos',d:'Gastos empleados sobre ingresos operativos',v26:fmtP(nomPc.cy),v25:fmtP(nomPc.py),min:'< 75%',
+     st:sf(nomPc.cy,[{max:.75,cl:'bv',lbl:'✅ Controlado'},{min:.75,max:.85,cl:'ba',lbl:'⚠️ Alerta'},{min:.85,cl:'br',lbl:'🔴 Insostenible'}]),
+     nc:nomPc.cy<.75?'nv':nomPc.cy<.85?'na':'nr'},
+    {n:'Resultado de la Operación',d:'Antes de apropiaciones · incluye donaciones con destino',v26:fmtM(incr.cy),v25:fmtM(incr.py),min:'≥ 0',
+     st:sf(incr.cy,[{min:0,cl:'bv',lbl:'✅ Positivo'},{min:-(totI.cy*.05),max:0,cl:'ba',lbl:'⚠️ Déficit leve'},{max:-(totI.cy*.05),cl:'br',lbl:'🔴 Déficit significativo'}]),
+     nc:incr.cy>=0?'nv':incr.cy>-(totI.cy*.05)?'na':'nr'},
+  ];
+  document.getElementById('sem-tbl').innerHTML=`
+    <thead><tr><th>Indicador</th><th>2026</th><th>2025</th><th>Mínimo</th><th>Estado</th></tr></thead>
+    <tbody>${sR.map(r=>`<tr>
+      <td><div class="in">${r.n}</div><div class="id">${r.d}</div></td>
+      <td class="${r.nc}">${r.v26}</td><td style="color:var(--g4)">${r.v25}</td>
+      <td style="color:var(--g3);font-size:11px">${r.min}</td>
+      <td><span class="${r.st.cl}">${r.st.lbl}</span></td>
+    </tr>`).join('')}</tbody>`;
+
+  /* ── Bar charts liquidez ── */
+  const barH=(id,v26,v25,mn,ml)=>{
+    mkC(id,{type:'bar',data:{labels:['2026','2025'],datasets:[{
+      data:[v26,v25],
+      backgroundColor:[v26>=mn?'#4d7549':v26>=mn*.67?'#ffa92d':'#c0392b','#3e8391'],borderRadius:6}]},
+    options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:ctx=>` ${fmt(ctx.parsed.x,2)} meses`}}},
+      scales:{x:{min:0,max:Math.max(v26,v25,mn*1.2)+.5,ticks:{callback:v=>v+'m',font:fo},grid:{color:'#f0f0f0'}},
+              y:{ticks:{font:{family:"'Adven Sans','Nunito',sans-serif",size:13,weight:'700'}}}}},
+    plugins:[rlPlugin(mn,ml,'x')]});
+  };
+  barH('ch-cw', cwM.cy||0, cwM.py||0, 6, 'Mín. 6m');
+  barH('ch-liq',lqM.cy||0, lqM.py||0, 3, 'Mín. 3m');
+
+  /* ── Diezmo chart ── */
+  mkC('ch-dtf',{type:'bar',data:{labels:['Bruto recibido','(−) Enviado','Neto disponible'],
+    datasets:[{data:[M(dtRec+dtOt),M(Math.abs(dtEnv)),M(dtNet)],
+      backgroundColor:['#3e8391','#e36520','#4d7549'],borderRadius:5}]},
+    options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${fmtM(ctx.parsed.y*1e6)}`}}},
+      scales:{y:{ticks:{callback:v=>fmtM(v*1e6),font:fo},grid:{color:'#f0f0f0'}},x:{ticks:{font:fo}}}}});
+
+  /* ── Diezmo bars ── */
+  const dtItems=[
+    {l:'Pastores y obreros',    v:dtPas,c:'#3e8391'},
+    {l:'Operación de oficinas', v:dtOfc,c:'#4d7549'},
+    {l:'Fondo de retiro',       v:dtRet,c:'#ffa92d'},
+    {l:'Evangelismo y medios',  v:dtEvg+dtMed,c:'#e36520'},
+    {l:'Educación',             v:dtEdu,c:'#2d6470'},
+    {l:'Otros usos',            v:dtOts,c:'#b0b8c1'},
+  ].filter(d=>d.v>0);
+  const dtBase=dtNet||1;
+  let dtH='';
+  if(dtDef<0) dtH+=`<div class="dt-alert">⚠️ Déficit: el gasto de diezmo supera al diezmo neto en ${fmtM(Math.abs(dtDef))}</div>`;
+  dtH+=`<div class="dt-hdr">
+    <div><div class="dtv">${fmtM(dtNet)}</div><div class="dtl">Diezmo Neto</div></div>
+    <div><div class="dtv" style="color:${dtDef<0?'var(--red)':'var(--green)'}">${fmtM(dtTot)}</div><div class="dtl">Total utilizado</div></div>
+    <div><div class="dtv" style="color:${autoPc.cy<.9?'var(--red)':autoPc.cy<1?'var(--yellow)':'var(--green)'}">${fmtP(autoPc.cy)}</div><div class="dtl">Autosostenimiento</div></div>
+  </div>`;
+  dtItems.forEach(it=>{
+    const pct=Math.min(it.v/dtBase*100,100);
+    dtH+=`<div class="dtb"><div class="dtb-l"><span>${it.l}</span><span style="color:${it.c}">${fmtM(it.v)} · ${fmt(it.v/dtBase*100,1)}%</span></div>
+      <div class="dtb-t"><div class="dtb-f" style="width:${pct}%;background:${it.c}"></div></div></div>`;
+  });
+  document.getElementById('dt-cont').innerHTML=dtH;
+
+  /* ── AFO NOTAS (pestaña Anexos) ── */
+  const afoSecs=[
+    {code:'S-15',title:'Ingresos de Diezmo',items:[
+      {l:'Diezmos Empleados',           ...afo('Diezmos Empleados')},
+      {l:'Diezmos Iglesias',             ...afo('Diezmos Iglesias')},
+      {l:'Diezmos Misceláneos',          ...afo('Diezmos Miscelaneos')},
+      {l:'Diezmos Profesores',           ...afo('Diezmos Profesores')},
+      {l:'Transferencias Alfoli',        ...afo('Transferencias Ingresos Alfoli')},
+      {l:'(−) Contribución GC',         ...afo('Contribucion GC')},
+      {l:'(−) Fondo Diezmos Emisora',   ...afo('Fondo Diezmos Emisora')},
+      {l:'(−) Fondos División/Unión',   cy:afo('Fondos Diezmos División').cy+afo('Fondos Diezmos Unión').cy, py:afo('Fondos Diezmos División').py+afo('Fondos Diezmos Unión').py},
+      {l:'(−) Fondos UNAC',             ...afo('Fondos Diezmos UNAC')},
+    ],total:{l:'Diezmo Neto',cy:dtNet,py:dzn.py}},
+    {code:'S-16',title:'Ofrendas y Donaciones',items:[
+      {l:'Ofrenda Plan Desarrollo Asoc.',...afo('Ofrenda Plan Desarrollo')},
+      {l:'(−) Ofrenda Desarrollo Unión',...afo('Ofrenda Desarrollo Unión')},
+      {l:'Ingreso por seguros',           ...afo('solicitudes de seguros')},
+    ],total:{l:'Total Ofrendas Netas',cy:ofrI.cy,py:ofrI.py}},
+    {code:'S-17',title:'Otros Ingresos Operativos',items:[
+      {l:'Donaciones fondos asignados',...afo('Donaciones para fondos asignados')},
+      {l:'Ingresos asignados recursos', ...afo('Ingresos Asignados a Recursos')},
+      {l:'Otras donaciones por remesa', ...afo('Otras donaciones por remesa')},
+      {l:'Ingresos Misceláneos',        ...afo('Ingresos Misceláneos')},
+      {l:'Otros ingresos',              ...afo('Otros ingresos')},
+    ],total:{l:'Total Otros Ingresos',cy:otI.cy,py:otI.py}},
+    {code:'S-18a',title:'Gastos de Empleados',items:[
+      {l:'Sueldos',                     ...afo('Sueldos')},
+      {l:'Plan Beneficio Edad Avanzada',...afo('Plan Beneficio Edad Avanzada')},
+      {l:'Auxilio de vivienda',         ...afo('Auxilio de vivienda')},
+      {l:'Auxilio depreciación vehículo',...afo('Auxilio depreciación')},
+      {l:'Cesantías',                   ...afo('Cesantías')},
+      {l:'Prima Legal',                 ...afo('Prima Legal')},
+      {l:'Prima extralegal',            ...afo('Prima extralegal')},
+      {l:'Beca educativa hijos',        ...afo('Beca educativa hijos')},
+      {l:'Pensión',                     ...afo('Pensión')},
+      {l:'Salud',                       ...afo('Salud')},
+      {l:'Bono de navidad',             ...afo('Bono de navidad')},
+      {l:'Vacaciones',                  ...afo('Vacaciones')},
+      {l:'Transporte extralegal',       ...afo('Auxilio de transporte extralegal')},
+    ],total:{l:'Total Gastos Empleados',cy:gEmp.cy,py:gEmp.py}},
+    {code:'S-18b',title:'Gastos de Viaje',items:[
+      {l:'Kilometraje',          ...afo('Kilometraje')},
+      {l:'Hoteles',              ...afo('Hoteles')},
+      {l:'Gastos de Representación',...afo('Representación')},
+    ],total:{l:'Total Viajes',cy:gVia.cy,py:gVia.py}},
+    {code:'S-19/20',title:'Administrativos, Oficina y Generales',items:[
+      {l:'Gastos Administrativos',cy:gAdm.cy,py:gAdm.py},
+      {l:'Gastos de Oficina',     cy:gOfi.cy,py:gOfi.py},
+      {l:'Gastos Generales',      cy:gGen.cy,py:gGen.py},
+    ],total:{l:'Total',cy:gAdm.cy+gOfi.cy+gGen.cy,py:gAdm.py+gOfi.py+gGen.py}},
+    {code:'S-21',title:'Gastos de Operación de Planta',items:[],
+     total:{l:'Total Planta',cy:gPla.cy,py:gPla.py}},
+  ];
+  let afoH='';
+  afoSecs.forEach(sec=>{
+    const rows=sec.items.filter(i=>i.cy||i.py);
+    afoH+=`<div class="afo-sec">
+      <div class="afo-hdr">${sec.code} — ${sec.title}</div>
+      <table class="afo-tbl"><thead><tr>
+        <th style="text-align:left">Concepto</th><th>2026</th><th>2025</th><th>Var.%</th>
+      </tr></thead><tbody>
+      ${rows.map(it=>{const d=dlt(it.cy,it.py);const cls=d>=0?'db-u':'db-d';
+        return`<tr><td>${it.l}</td><td>${fmtM(it.cy)}</td><td style="color:var(--g4)">${fmtM(it.py)}</td>
+          <td>${it.py?`<span class="db ${cls}">${d>=0?'+':''}${fmt(d*100,1)}%</span>`:'—'}</td></tr>`;}).join('')}
+      </tbody><tfoot><tr class="tot">
+        <td>${sec.total.l}</td><td>${fmtM(sec.total.cy)}</td><td>${fmtM(sec.total.py)}</td>
+        <td><span class="db ${dlt(sec.total.cy,sec.total.py)>=0?'db-u':'db-d'}">${dlt(sec.total.cy,sec.total.py)>=0?'+':''}${fmt(dlt(sec.total.cy,sec.total.py)*100,1)}%</span></td>
+      </tr></tfoot></table></div>`;
+  });
+  document.getElementById('afo-cont').innerHTML=afoH;
+
+  /* ════════════════════════════════════════
+     FONDOS ASIGNADOS (AFOs) — pestaña nueva
+     ════════════════════════════════════════ */
+  window._afosData=afosData;  // store for filtering
+  renderAFOS(afosData);
+}
+
+/* ─── Render AFOs table ─── */
+let _afoFilter='todos';
+let _afoSearch='';
+
+function renderAFOS(data){
+  let rows=data;
+  if(_afoFilter==='activos')   rows=rows.filter(r=>r.sIng||r.sGas||r.sTra);
+  if(_afoFilter==='positivos') rows=rows.filter(r=>r.sFin>0);
+  if(_afoFilter==='negativos') rows=rows.filter(r=>r.sFin<0);
+  if(_afoSearch) rows=rows.filter(r=>r.lbl.toLowerCase().includes(_afoSearch.toLowerCase()));
+
+  // Sort by |saldo final| desc
+  rows=[...rows].sort((a,b)=>Math.abs(b.sFin)-Math.abs(a.sFin));
+
+  const totIni=rows.reduce((a,b)=>a+b.sIni,0);
+  const totIng=rows.reduce((a,b)=>a+b.sIng,0);
+  const totGas=rows.reduce((a,b)=>a+b.sGas,0);
+  const totTra=rows.reduce((a,b)=>a+b.sTra,0);
+  const totFin=rows.reduce((a,b)=>a+b.sFin,0);
+
+  document.getElementById('afos-body').innerHTML=rows.map(r=>{
+    const var_=r.sFin-r.sIni;
+    const varCls=var_>=0?'db-u':'db-d';
+    const finCls=r.sFin<0?'style="color:var(--red);font-weight:700"':r.sFin>50e6?'style="color:var(--green);font-weight:700"':'';
+    return`<tr>
+      <td style="font-weight:600">${r.lbl}</td>
+      <td>${fmtM(r.sIni)}</td>
+      <td style="color:${r.sIng?'var(--teal)':'var(--g3)'}">${r.sIng?fmtM(r.sIng):'—'}</td>
+      <td style="color:${r.sGas?'var(--orange-d)':'var(--g3)'}">${r.sGas?fmtM(r.sGas):'—'}</td>
+      <td style="color:${r.sTra?'var(--g4)':'var(--g3)'}">${r.sTra?fmtM(r.sTra):'—'}</td>
+      <td ${finCls}>${fmtM(r.sFin)}</td>
+      <td><span class="db ${varCls}">${var_>=0?'+':''}${fmtM(Math.abs(var_))}</span></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('afos-foot').innerHTML=`<tr class="tot">
+    <td>TOTAL (${rows.length} fondos)</td>
+    <td>${fmtM(totIni)}</td>
+    <td>${fmtM(totIng)}</td>
+    <td>${fmtM(totGas)}</td>
+    <td>${fmtM(totTra)}</td>
+    <td>${fmtM(totFin)}</td>
+    <td><span class="db ${totFin-totIni>=0?'db-u':'db-d'}">${totFin-totIni>=0?'+':''}${fmtM(Math.abs(totFin-totIni))}</span></td>
+  </tr>`;
+}
+
+function setAFOFilter(f, el){
+  _afoFilter=f;
+  document.querySelectorAll('.afo-filter button').forEach(b=>b.classList.remove('on'));
+  el.classList.add('on');
+  if(window._afosData) renderAFOS(window._afosData);
+}
+function filterAFOS(){
+  _afoSearch=document.getElementById('afo-search').value;
+  if(window._afosData) renderAFOS(window._afosData);
+}
+</script>
+</body>
+</html>
