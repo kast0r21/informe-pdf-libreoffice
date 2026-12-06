@@ -135,6 +135,31 @@ body{font-family:var(--font);background:var(--g1);color:var(--black);font-size:1
 @keyframes sp{to{transform:rotate(360deg)}}
 .footer{padding:11px 26px;border-top:1px solid var(--g2);font-size:11px;color:var(--g3);display:none;justify-content:space-between;flex-wrap:wrap;gap:8px;background:#fff}
 
+/* JUNTA */
+.jt{max-width:820px;margin:0 auto}
+.jt-head{background:var(--teal);color:#fff;border-radius:14px;padding:22px 24px;margin-top:6px}
+.jt-head small{display:block;font-size:13px;opacity:.85;margin-bottom:6px}
+.jt-head h2{font-size:clamp(20px,3.4vw,26px);line-height:1.25;font-weight:800}
+.jt-head p{font-size:16px;margin-top:10px;line-height:1.55;opacity:.95}
+.jt-lights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0 6px}
+.jl{background:#fff;border:1.5px solid var(--g2);border-left:6px solid var(--g3);border-radius:12px;padding:14px}
+.jl.v{border-left-color:var(--green)}.jl.a{border-left-color:var(--orange)}.jl.r{border-left-color:var(--red)}
+.jl b{display:block;font-size:13px;color:var(--g4);margin-bottom:4px}
+.jl strong{display:block;font-size:17px;line-height:1.3}
+.jl span{display:block;font-size:13px;color:var(--g4);margin-top:4px}
+.jsec{background:#fff;border:1.5px solid var(--g2);border-radius:12px;padding:18px 20px;margin-top:12px}
+.jsec h3{font-size:17px;color:var(--teal-d);margin-bottom:8px;line-height:1.3}
+.jsec p{font-size:16px;line-height:1.65;margin-top:8px}
+.jsec ul{margin:8px 0 0 20px;font-size:16px;line-height:1.6}.jsec li+li{margin-top:6px}
+.j100{display:flex;height:30px;border-radius:8px;overflow:hidden;margin:12px 0 8px}
+.j100 div{min-width:2px}
+.jleg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;font-size:14px}
+.jleg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.jtools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.jbtn{background:var(--teal);color:#fff;border:none;border-radius:10px;min-height:44px;padding:0 18px;font-family:var(--font);font-weight:700;font-size:14px;cursor:pointer}
+.jnote{font-size:12px;color:var(--g4)}
+@media(max-width:600px){.jt-lights{grid-template-columns:1fr}.jleg{grid-template-columns:1fr}.jsec{padding:16px}}
+
 /* ONEDRIVE BAR */
 #od-bar{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--g2);padding:8px 26px;font-size:13px;color:var(--g4)}
 #od-bar b{color:var(--black)}
@@ -199,6 +224,7 @@ body{font-family:var(--font);background:var(--g1);color:var(--black);font-size:1
 <nav class="tabs" id="tabs">
   <div class="tabs-inner">
     <div class="tab active" onclick="showP('p-res',this)">📊 Resumen</div>
+    <div class="tab" onclick="showP('p-jun',this)">📖 Para la Junta</div>
     <div class="tab" onclick="showP('p-act',this)">📈 Actividad</div>
     <div class="tab" onclick="showP('p-ind',this)">🚦 Indicadores</div>
     <div class="tab" onclick="showP('p-dt',this)">⛪ Diezmo</div>
@@ -245,6 +271,8 @@ body{font-family:var(--font);background:var(--g1);color:var(--black);font-size:1
     <div id="exc-cont"></div>
   </div>
 </div>
+
+<div class="panel" id="p-jun"><div class="jt" id="jt"></div></div>
 
 <div class="panel" id="p-act">
   <div class="st">Estado de Actividad Financiera</div>
@@ -349,6 +377,7 @@ body{font-family:var(--font);background:var(--g1);color:var(--black);font-size:1
       </form>
     </div>
     <div class="bot-side" id="bot-side">
+      <button class="chip" type="button">Explícame este mes en palabras sencillas para la Junta</button>
       <button class="chip" type="button">¿Cómo está la salud financiera este mes, en resumen?</button>
       <button class="chip" type="button">¿Por qué bajó la liquidez frente a 2025?</button>
       <button class="chip" type="button">¿Cuánto creció la nómina frente a 2025 y qué rubros la explican?</button>
@@ -866,6 +895,7 @@ function parseAndRender(wb){
      FONDOS ASIGNADOS (AFOs) — pestaña nueva
      ════════════════════════════════════════ */
   window._afosData=afosData;  // store for filtering
+  try{renderJunta({periodo,ef,acte,afij,atot,pcte,ptot,aneto,dzn,totI,totG,gEmp,incr,resF,dtRec,dtOt,dtEnv,dtNet,dtPas,dtOfc,dtEdu,dtEvg,dtMed,dtRet,dtOts,dtTot,dtDef,cwM,lqM,autoPc,nomPc,razonC,fNA,fAS,fPL,faBud:getVal(findRow(faR,'Total Gastos Operativos'),[12,13]),inBud:getVal(findRow(faR,'Total Ingresos Operativos Recibidos'),[12,13])})}catch(err){console.error(err);document.getElementById('jt').textContent='No se pudo preparar la explicación para este archivo.'}
 
   /* ════════════ CONTEXTO PARA EL BOT ════════════ */
   try{
@@ -970,6 +1000,100 @@ function filterAFOS(){
 }
 
 /* ═══════════════════════════════════════════
+   PARA LA JUNTA — explicación en lenguaje sencillo
+   ═══════════════════════════════════════════ */
+function renderJunta(d){
+  const E=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const mill=v=>{const a=Math.abs(v)/1e6;return '$'+fmt(a,a<10?1:0)+' millones'};
+  const pct=(a,b)=>b?Math.abs((a-b)/b*100):0;
+  const sube=(a,b)=>a>=b?'subió':'bajó';
+  const m1=v=>fmt(v,1);
+  const [mesTxt,anio]=String(d.periodo).split(' ');
+  const mes=(mesTxt||'').toLowerCase(), ant=anio?String(+anio-1):'el año anterior';
+  const rango=mes&&mes!=='corte'?`de enero a ${mes} de ${anio}`:'en lo que va del año';
+  const bruto=d.dtRec+d.dtOt, env=Math.abs(d.dtEnv);
+  const p100=v=>d.dtNet?v/d.dtNet*100:0;
+
+  /* Semáforos en palabras */
+  const L=[];
+  L.push({c:d.cwM.cy>=6?'v':d.cwM.cy>=4?'a':'r',b:'Ahorro para emergencias',
+    s:`Alcanza para ${m1(d.cwM.cy)} meses`,n:`Lo recomendado es al menos 6 meses. Hace un año: ${m1(d.cwM.py)}.`});
+  L.push({c:d.lqM.cy>=3?'v':d.lqM.cy>=2?'a':'r',b:'Dinero disponible ya',
+    s:`Alcanza para ${m1(d.lqM.cy)} meses`,n:`Lo recomendado es al menos 3 meses. Hace un año: ${m1(d.lqM.py)}.`});
+  L.push({c:d.autoPc.cy>=1?'v':d.autoPc.cy>=.9?'a':'r',b:'¿El diezmo alcanza?',
+    s:d.autoPc.cy>=1?'Sí, alcanza':'No alcanza del todo',n:`Por cada $100 de gastos del diezmo, entran $${m1(d.autoPc.cy*100)}.`});
+
+  const rojos=L.filter(x=>x.c==='r').length, amar=L.filter(x=>x.c==='a').length;
+  let titulo,intro;
+  if(!rojos&&!amar){titulo='La Asociación está financieramente sana.';intro='Los ingresos cubren los gastos y hay ahorro suficiente para responder a una emergencia.'}
+  else if(d.autoPc.cy>=1&&d.incr.cy>=0){titulo='La operación del año va bien, pero el ahorro para emergencias está por debajo de lo recomendado.';intro='Entra más dinero del que se gasta y el diezmo alcanza para la obra. Lo que hay que cuidar es el dinero guardado para tiempos difíciles.'}
+  else{titulo='La Asociación necesita cuidar sus finanzas en los próximos meses.';intro='Algunos indicadores están por debajo de lo recomendado. Abajo se explica cada uno en palabras sencillas.'}
+
+  /* Buenas noticias / para cuidar */
+  const bien=[],cuidar=[];
+  if(d.dzn.cy>d.dzn.py)bien.push(`El diezmo que queda para la obra local creció ${m1(pct(d.dzn.cy,d.dzn.py))}% frente al mismo período de ${ant}.`);
+  else cuidar.push(`El diezmo que queda para la obra local bajó ${m1(pct(d.dzn.cy,d.dzn.py))}% frente a ${ant}.`);
+  if(d.autoPc.cy>=1)bien.push('Con el diezmo propio se cubren los gastos que le corresponden.');else cuidar.push('El diezmo propio no alcanza para cubrir los gastos que le corresponden.');
+  if(d.nomPc.cy<.75)bien.push(`Los salarios y beneficios del personal usan $${fmt(d.nomPc.cy*100,0)} de cada $100 que entran: está dentro del límite sano ($75).`);
+  else cuidar.push(`Los salarios y beneficios usan $${fmt(d.nomPc.cy*100,0)} de cada $100 que entran: pasa el límite sano de $75.`);
+  if(d.razonC.cy>=1.5)bien.push(`Las deudas de corto plazo están cubiertas: por cada $1 que se debe pagar pronto, hay $${fmt(d.razonC.cy,2)} en bancos y por cobrar.`);
+  else cuidar.push(`Por cada $1 que se debe pagar pronto, solo hay $${fmt(d.razonC.cy,2)} en bancos y por cobrar.`);
+  if(d.cwM.cy<6)cuidar.push(`El ahorro para emergencias alcanza para ${m1(d.cwM.cy)} meses; lo recomendado son 6.`);
+  if(d.lqM.cy<3)cuidar.push(`El dinero disponible de inmediato alcanza para ${m1(d.lqM.cy)} meses de gastos; lo recomendado son 3 (hace un año eran ${m1(d.lqM.py)}).`);
+  if(d.dtDef<0)cuidar.push(`El gasto en la obra pagada con diezmo superó el diezmo recibido en ${mill(d.dtDef)}; la diferencia se cubrió con otros ingresos.`);
+  if(d.totG.cy>d.totG.py&&pct(d.totG.cy,d.totG.py)>pct(d.totI.cy,d.totI.py))cuidar.push(`Los gastos crecieron ${m1(pct(d.totG.cy,d.totG.py))}%, más rápido que los ingresos.`);
+
+  const libreVar=d.fNA.fin-d.fNA.ini;
+  const cols=['#3e8391','#4d7549','#ffa92d','#e36520','#2d6470','#b0b8c1'];
+  const usos=[['Pastores y obreros en el campo',d.dtPas],['Funcionamiento de las oficinas',d.dtOfc],['Fondo de jubilación',d.dtRet],['Evangelismo y medios',d.dtEvg+d.dtMed],['Educación',d.dtEdu],['Otros usos',d.dtOts]].filter(x=>x[1]>0);
+
+  const H=[];
+  H.push(`<div class="jt-head"><small>Informe para la Junta · ${E(d.periodo)}</small><h2>${E(titulo)}</h2><p>${E(intro)}</p></div>`);
+  H.push(`<div class="jt-lights">${L.map(x=>`<div class="jl ${x.c}"><b>${E(x.b)}</b><strong>${E(x.s)}</strong><span>${E(x.n)}</span></div>`).join('')}</div>`);
+
+  H.push(`<div class="jsec"><h3>1. ¿Cuánto entró y cuánto se gastó?</h3>
+    <p>${E(rango.charAt(0).toUpperCase()+rango.slice(1))}, a la Asociación entraron <b>${mill(d.totI.cy)}</b> para su funcionamiento y se gastaron <b>${mill(d.totG.cy)}</b>. ${d.incr.cy>=0?`Es decir, entró más de lo que se gastó: quedaron <b>${mill(d.incr.cy)}</b>.`:`Es decir, se gastó más de lo que entró: faltaron <b>${mill(d.incr.cy)}</b>.`}</p>
+    <p>Frente al mismo período de ${E(ant)}, lo que entró ${sube(d.totI.cy,d.totI.py)} ${m1(pct(d.totI.cy,d.totI.py))}% y lo que se gastó ${sube(d.totG.cy,d.totG.py)} ${m1(pct(d.totG.cy,d.totG.py))}%.</p>
+    ${d.fAS.ing>0?`<p>Ojo: de lo que entró, <b>${mill(d.fAS.ing)}</b> fueron ofrendas y donaciones con un destino ya definido (por ejemplo, ayudas o construcciones). Ese dinero se debe usar para lo que el donante pidió; no está libre para otros gastos.</p>`:''}
+  </div>`);
+
+  H.push(`<div class="jsec"><h3>2. ¿Qué pasa con el diezmo?</h3>
+    <p>Los hermanos y otras fuentes entregaron <b>${mill(bruto)}</b> en diezmos. Según el reglamento de la Iglesia, de cada $100 de diezmo se envían <b>$${m1(bruto?env/bruto*100:0)}</b> a la Unión, la División y la Asociación General. Así quedaron <b>${mill(d.dtNet)}</b> para la obra de la Asociación.</p>
+    <p>De cada $100 de ese diezmo que queda, se usaron así:</p>
+    <div class="j100">${usos.map((u,i)=>`<div style="width:${Math.max(p100(u[1]),0)}%;background:${cols[i%cols.length]}" title="${E(u[0])}"></div>`).join('')}</div>
+    <div class="jleg">${usos.map((u,i)=>`<div><i style="background:${cols[i%cols.length]}"></i>${E(u[0])}: <b>$${m1(p100(u[1]))}</b></div>`).join('')}</div>
+    ${d.dtDef<0?`<p>En total se usaron ${mill(d.dtTot)}, un poco más de lo que quedó (${mill(d.dtNet)}). La diferencia, <b>${mill(d.dtDef)}</b>, se pagó con otros ingresos.</p>`:`<p>En total se usaron ${mill(d.dtTot)} y sobraron <b>${mill(d.dtDef)}</b>.</p>`}
+  </div>`);
+
+  H.push(`<div class="jsec"><h3>3. ¿Tenemos ahorro para una emergencia?</h3>
+    <p>Así como una familia guarda dinero para imprevistos, la Iglesia pide a cada Asociación tener ahorros. Se miden en <b>meses</b>: cuántos meses podríamos seguir pagando lo básico (salarios, oficinas, programas) si de pronto dejara de entrar dinero.</p>
+    <ul><li><b>Ahorro total para emergencias:</b> alcanza para <b>${m1(d.cwM.cy)} meses</b>. Lo recomendado es al menos 6. Hace un año alcanzaba para ${m1(d.cwM.py)}.</li>
+    <li><b>Dinero disponible de inmediato</b> (en bancos, después de apartar lo que ya se debe pagar y lo que tiene destino fijo): alcanza para <b>${m1(d.lqM.cy)} meses</b>. Lo recomendado es al menos 3. Hace un año alcanzaba para ${m1(d.lqM.py)}.</li></ul>
+    <p>El dinero en bancos pasó de ${mill(d.ef.py)} a <b>${mill(d.ef.cy)}</b> en un año.${libreVar<0&&d.fNA.tPla<0?` Una parte importante del dinero de libre uso se trasladó a obras y propiedades (${mill(d.fNA.tPla)} en lo que va del año): eso aumenta los bienes de la Asociación, pero reduce el dinero disponible.`:''}</p>
+  </div>`);
+
+  H.push(`<div class="jsec"><h3>4. ¿Qué tenemos y qué debemos?</h3>
+    <p>La Asociación tiene bienes por <b>${mill(d.atot.cy)}</b>. De ellos, <b>${mill(d.afij.cy)}</b> son templos, terrenos, edificios y equipos. Debe <b>${mill(d.ptot.cy)}</b> (cuentas por pagar y préstamos). Lo que es realmente de la Asociación, después de restar lo que debe, es <b>${mill(d.aneto.cy)}</b>; hace un año era ${mill(d.aneto.py)}.</p>
+    <p>Importante: que ese valor crezca no quiere decir que haya más dinero en el banco. ${d.fPL.fin-d.fPL.ini>0?`La mayor parte del aumento (${mill(d.fPL.fin-d.fPL.ini)}) está en propiedades y obras, que no se pueden usar para pagar gastos.`:'Una parte del aumento está en propiedades y donaciones con destino fijo.'}</p>
+  </div>`);
+
+  H.push(`<div class="jsec"><h3>5. Buenas noticias</h3><ul>${bien.map(x=>`<li>${E(x)}</li>`).join('')||'<li>Sin puntos destacados este mes.</li>'}</ul></div>`);
+  H.push(`<div class="jsec"><h3>6. Lo que debemos cuidar</h3><ul>${cuidar.map(x=>`<li>${E(x)}</li>`).join('')||'<li>No hay alertas este mes.</li>'}</ul></div>`);
+  H.push(`<div class="jsec"><h3>Palabras que se usan en el informe</h3><ul>
+    <li><b>Diezmo neto:</b> el diezmo que queda para la Asociación después de enviar la parte que corresponde a la Unión, la División y la Asociación General.</li>
+    <li><b>Patrimonio:</b> lo que la Asociación tiene, menos lo que debe.</li>
+    <li><b>Fondos con destino (AFO):</b> ofrendas o donaciones que solo se pueden usar para el fin que pidió quien las dio.</li>
+    <li><b>Autosostenimiento:</b> si el diezmo propio alcanza para pagar los gastos que le corresponden.</li></ul></div>`);
+  H.push(`<div class="jtools"><button class="jbtn" type="button" id="jt-copy">Copiar texto</button><span class="jnote" id="jt-cnote">Texto armado automáticamente con las cifras del Excel de ${E(d.periodo)}. Revísalo antes de presentarlo.</span></div>`);
+  const box=document.getElementById('jt');box.innerHTML=H.join('');
+  document.getElementById('jt-copy').addEventListener('click',async()=>{
+    const t=[...box.querySelectorAll('.jt-head,.jl,.jsec')].map(x=>x.innerText.trim()).join('\n\n');
+    try{await navigator.clipboard.writeText(t);document.getElementById('jt-cnote').textContent='Texto copiado. Pégalo en tu informe o mensaje.'}
+    catch(_){document.getElementById('jt-cnote').textContent='No se pudo copiar automáticamente. Mantén presionado el texto para seleccionarlo y copiarlo.'}
+  });
+}
+
+/* ═══════════════════════════════════════════
    BOT — Pregúntale al análisis
    Usa Claude (capacidad "sample") con las cifras del Excel cargado.
    ═══════════════════════════════════════════ */
@@ -1054,7 +1178,7 @@ Reglas:
 6. La actividad (hoja 02) es acumulada de enero al mes de corte y se compara con el mismo corte del año anterior. En la hoja 02 usa la primera sección ("Actividad Financiera NO-EDU"); la sección inferior con formato EDU no aplica a esta organización. La columna "Presupuesto" de la hoja 02 viene del sistema contable: no afirmes si es anual o al corte; si la conclusión depende de eso, acláralo.
 7. Columnas útiles al leer hojas: 01 → J = 2026, L = 2025. 02 → K = real 2026, M = presupuesto 2026, O = 2025. 07 → F = monto, G = % del diezmo recibido, I = % del diezmo usado. 18 → F = 2026, G = 2025. 03 → C = fondo, D = saldo inicial, F = ingresos, H = gastos, J y L = transferencias, N = saldo al corte. 20 (anexos) → K = 2026, M = 2025.
 8. Si ves en una hoja un control marcado como "Problema" (diferencias de conciliación) y afecta la respuesta, menciónalo.
-9. Tono profesional y claro, para presentar a la Junta. No des consejos ajenos a las finanzas.
+9. Tono profesional y claro. Si te piden explicarlo para la Junta, los pastores o la iglesia, usa palabras sencillas, sin términos técnicos (o explícalos), con comparaciones de la vida diaria y cifras redondeadas. No des consejos ajenos a las finanzas.
 
 RESUMEN DEL CORTE (JSON, cifras en COP):
 ${JSON.stringify(resumen)}`;
