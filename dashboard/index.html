@@ -158,7 +158,7 @@ body{font-family:var(--font);background:var(--g1);color:var(--black);font-size:1
 .bot-note{font-size:11px;color:var(--g4);line-height:1.45}
 .bot-clr{background:none;border:none;color:var(--g4);font-family:var(--font);font-size:12px;text-decoration:underline;cursor:pointer;align-self:flex-start;padding:6px 0}
 #err-box{display:none;background:var(--red-l);color:var(--red);border:1px solid #e8a09a;border-radius:8px;padding:10px 14px;margin:14px 26px 0;font-weight:600}
-@media(max-width:600px){.hdr{flex-wrap:wrap;padding:10px 14px;gap:10px}.hdr-title{font-size:15px}.hdr-logo{width:38px;height:38px}.hdr-text{flex:1 1 170px}.tabs{position:static;padding:0 10px}.panel{padding:14px 14px 32px}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bot-main{min-height:420px}}
+@media(max-width:600px){.hdr{flex-wrap:wrap;padding:10px 14px;gap:10px}.hdr-title{font-size:15px}.hdr-logo{width:38px;height:38px}.hdr-text{flex:1 1 170px}.tabs{position:static;padding:0 10px}.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}.tscroll table{min-width:560px}#res-card>div{grid-template-columns:repeat(2,minmax(0,1fr))!important}.bot-side{flex-wrap:nowrap!important;overflow-x:auto;padding-bottom:4px}.bot-side .chip{flex:0 0 230px}.bot-note{display:none}.panel{padding:14px 14px 32px}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bot-main{min-height:420px}}
 @media(max-width:900px){.bot{grid-template-columns:1fr}.bot-side{order:-1;flex-direction:row;flex-wrap:wrap}.chip{flex:1 1 200px}.msg{max-width:100%}}
 
 @media(max-width:1100px){
@@ -201,7 +201,7 @@ body{font-family:var(--font);background:var(--g1);color:var(--black);font-size:1
   <div class="wlc-t">Dashboard de Estados Financieros</div>
   <div class="wlc-s">Carga el archivo Excel mensual del Global Center para visualizar automáticamente todos los indicadores financieros.</div>
   <button class="wlc-btn" onclick="document.getElementById('fi').click()">📂 Cargar Estados Financieros (.xlsx)</button>
-  <div class="wlc-note">Formato: EF COL 2024 — Global GC v2.2 · Asociación Central (AGUC11)</div>
+  <div class="wlc-note">Formato: EF COL 2024 — Global GC v2.2 · Asociación Central (AGUC11). En el celular, elige el archivo desde OneDrive o Archivos. El último Excel que cargues queda guardado en este dispositivo.</div>
 </div>
 
 <!-- PANELS -->
@@ -255,7 +255,7 @@ body{font-family:var(--font);background:var(--g1);color:var(--black);font-size:1
   <div class="card">
     <div class="ct">Semáforo de Indicadores Clave</div>
     <div class="cs">2026 vs 2025 · umbrales según reglamentación GC</div>
-    <table class="stbl" id="sem-tbl"></table>
+    <div class="tscroll"><table class="stbl" id="sem-tbl"></table></div>
   </div>
   <div class="st">Capital de Trabajo &amp; Liquidez</div>
   <div class="g2">
@@ -304,7 +304,7 @@ body{font-family:var(--font);background:var(--g1);color:var(--black);font-size:1
       <button onclick="setAFOFilter('negativos',this)">Saldo negativo</button>
     </div>
   </div>
-  <div class="card" style="padding:0;overflow:hidden">
+  <div class="card tscroll" style="padding:0">
     <table class="afo-tbl" id="afos-tbl" style="font-size:12px">
       <thead><tr>
         <th style="text-align:left;width:32%">Fondo Asignado</th>
@@ -330,7 +330,7 @@ body{font-family:var(--font);background:var(--g1);color:var(--black);font-size:1
         <div class="bot-empty" id="bot-empty"><b>Pregunta sobre el corte cargado</b>El asistente responde solo con las cifras del Excel de este mes: posición y actividad financiera, uso del diezmo, indicadores, anexos y fondos asignados. Si un dato no está en el archivo, te lo dice.</div>
       </div>
       <form class="bot-in" id="bot-form">
-        <textarea id="bot-q" rows="1" placeholder="Ej.: ¿Por qué bajó la liquidez frente a 2025?"></textarea>
+        <textarea id="bot-q" rows="1" placeholder="Escribe tu pregunta…"></textarea>
         <button class="bot-btn" id="bot-send" type="submit">Enviar</button>
       </form>
     </div>
@@ -454,13 +454,28 @@ function getVal(row,cols){
    LOAD FILE
    ═══════════════════════════════════════════ */
 function showErr(t){const b=document.getElementById('err-box');b.textContent=t;b.style.display=t?'block':'none'}
+/* Recordar el último Excel en este dispositivo (solo en este navegador) */
+const LS_KEY='ef_asocentral_ultimo';
+function abBase64(buf){let s='';const b=new Uint8Array(buf);for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)}
+function base64Ab(t){const s=atob(t);const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b.buffer}
+function abrir(buf){
+  try{parseAndRender(XLSX.read(buf,{type:'array'}));return true}
+  catch(err){showErr('No se pudo leer el archivo: '+err.message);document.getElementById('loading').style.display='none';return false}
+}
 function loadFile(e){
   showErr('');
   const f=e.target.files[0]; if(!f)return;
   document.getElementById('loading').style.display='flex';
   const r=new FileReader();
-  r.onload=ev=>{try{parseAndRender(XLSX.read(ev.target.result,{type:'array'}))}catch(err){showErr('No se pudo leer el archivo: '+err.message);document.getElementById('loading').style.display='none'}};
+  r.onload=ev=>{if(abrir(ev.target.result)){try{localStorage.setItem(LS_KEY,JSON.stringify({n:f.name,d:abBase64(ev.target.result)}))}catch(_){}}};
   r.readAsArrayBuffer(f);
+  e.target.value='';
+}
+function cargarGuardado(){
+  try{const g=JSON.parse(localStorage.getItem(LS_KEY)||'null');if(!g)return;
+    document.getElementById('loading').style.display='flex';
+    setTimeout(()=>{if(!abrir(base64Ab(g.d)))localStorage.removeItem(LS_KEY)},50);
+  }catch(_){}
 }
 
 /* ═══════════════════════════════════════════
@@ -626,11 +641,11 @@ function parseAndRender(wb){
      d:`Traslado desde operativo ${fmtM(fPL.tPla)} + donaciones de capital ${fmtM(fPL.ing)} − depreciación y otros ${fmtM(fPL.gas)}. Es patrimonio en activos fijos, no efectivo.`},
   ];
   const exTot=exR.reduce((a,x)=>a+(x.f.fin-x.f.ini),0);
-  document.getElementById('exc-cont').innerHTML=`<table class="stbl"><thead><tr><th>Tipo de fondo</th><th style="text-align:right">Saldo inicial</th><th style="text-align:right">Variación</th><th style="text-align:right">Saldo al corte</th></tr></thead><tbody>
+  document.getElementById('exc-cont').innerHTML=`<div class="tscroll"><table class="stbl"><thead><tr><th>Tipo de fondo</th><th style="text-align:right">Saldo inicial</th><th style="text-align:right">Variación</th><th style="text-align:right">Saldo al corte</th></tr></thead><tbody>
     ${exR.map(x=>{const v=x.f.fin-x.f.ini;return`<tr><td><div class="in">${x.l}</div><div class="id">${x.d}</div></td>
       <td style="text-align:right">${fmtM(x.f.ini)}</td><td style="text-align:right" class="${v>=0?'nv':'nr'}">${v>=0?'+':''}${fmtM(v)}</td><td style="text-align:right">${fmtM(x.f.fin)}</td></tr>`}).join('')}
     <tr><td><div class="in">Aumento del patrimonio</div></td><td></td><td style="text-align:right" class="${exTot>=0?'nv':'nr'}">${exTot>=0?'+':''}${fmtM(exTot)}</td><td></td></tr>
-  </tbody></table>`;
+  </tbody></table></div>`;
 
   /* ── Chart Balance ── */
   const M=v=>v/1e6;
@@ -724,7 +739,7 @@ function parseAndRender(wb){
       backgroundColor:[v26>=mn?'#4d7549':v26>=mn*.67?'#ffa92d':'#c0392b','#3e8391'],borderRadius:6}]},
     options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false},
       tooltip:{callbacks:{label:ctx=>` ${fmt(ctx.parsed.x,2)} meses`}}},
-      scales:{x:{min:0,max:Math.max(v26,v25,mn*1.2)+.5,ticks:{callback:v=>v+'m',font:fo},grid:{color:'#f0f0f0'}},
+      scales:{x:{min:0,max:Math.ceil(Math.max(v26,v25,mn*1.2)+.5),ticks:{callback:v=>fmt(v,v%1?1:0)+'m',font:fo},grid:{color:'#f0f0f0'}},
               y:{ticks:{font:{family:"'Adven Sans','Nunito',sans-serif",size:13,weight:'700'}}}}},
     plugins:[rlPlugin(mn,ml,'x')]});
   };
@@ -1093,6 +1108,7 @@ ${JSON.stringify(resumen)}`;
 
   return{setData(w,p,r){wb=w;periodo=p;resumen=r;limpiar()},_tools:tools,_instr:()=>instrucciones()};
 })();
+cargarGuardado();
 </script>
 </body>
 </html>
