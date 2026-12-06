@@ -290,6 +290,12 @@ body{font-family:var(--font);background:var(--g1);color:var(--black);font-size:1
   </div>
   <div class="st">Resultado de la Operación y Patrimonio</div>
   <div class="card" id="res-card"></div>
+  <div class="st">Mes a mes</div>
+  <div class="card">
+    <div class="ct" id="mm-t">Resultado de cada mes</div>
+    <div class="cs">Cada mes = acumulado del corte menos acumulado del corte anterior (EF de OneDrive). Liquidez y capital de trabajo, al cierre de cada mes.</div>
+    <div class="tscroll" id="mm-box"><div class="cs" id="mm-st">Disponible al abrir el tablero dentro de Claude con OneDrive.</div></div>
+  </div>
 </div>
 
 <div class="panel" id="p-ind">
@@ -381,6 +387,7 @@ body{font-family:var(--font);background:var(--g1);color:var(--black);font-size:1
       <button class="chip" type="button">¿Cómo está la salud financiera este mes, en resumen?</button>
       <button class="chip" type="button">¿Por qué bajó la liquidez frente a 2025?</button>
       <button class="chip" type="button">¿Cuánto creció la nómina frente a 2025 y qué rubros la explican?</button>
+      <button class="chip" type="button">¿Cuál ha sido el mejor y el peor mes de este año?</button>
       <button class="chip" type="button">¿Cómo va la ejecución frente al presupuesto 2026?</button>
       <button class="chip" type="button">¿A dónde se fue el diezmo neto y hubo déficit?</button>
       <button class="bot-clr" type="button" id="bot-clr">Borrar conversación</button>
@@ -1155,6 +1162,20 @@ const BOT=(()=>{
        if(k<f.length)out+='[Continúa: llama de nuevo con desde_fila='+f[k].fila+']';
        return out;
      }},
+    {name:'serie_mensual',description:'Trae de OneDrive los estados financieros de cada mes de un año (uno por corte) y devuelve, por mes: el valor del MES (acumulado del corte menos el acumulado del corte anterior) de ingresos, diezmo neto, ofrendas, otros ingresos, gastos, nómina, resultado antes de apropiaciones y aumento del patrimonio; y al CIERRE de cada mes: efectivo, capital de trabajo en meses, liquidez en meses y autosostenimiento. Úsala para preguntas por mes: mejor o peor mes, tendencias, comparaciones entre meses. La primera vez puede tardar un minuto.',
+     inputSchema:{type:'object',properties:{anio:{type:'integer',description:'Año, por ejemplo 2026. Si no se indica, el año del corte cargado.'}}},
+     async execute({anio}){
+       if(typeof OD==='undefined'||!OD.disponible())throw new Error('La serie mensual solo está disponible al abrir el tablero dentro de Claude con el conector Microsoft 365.');
+       anio=anio||parseInt(String(periodo).split(' ')[1])||new Date().getFullYear();
+       note('Trayendo los meses de '+anio+' desde OneDrive…');
+       const rows=await OD.serie(anio,(i,n)=>note(`Leyendo meses de ${anio} desde OneDrive (${i} de ${n})…`));
+       if(!rows.length)return'No hay archivos EF en OneDrive para '+anio+'.';
+       const R=v=>v===null||v===undefined?null:Math.round(v);
+       return JSON.stringify({anio,moneda:'COP',nota:'mensual = acumulado del corte − acumulado del corte anterior; si falta un mes intermedio, el valor es null. Ajustes contables posteriores pueden mover cifras entre meses. Los pares [actual, año anterior] en cierre comparan con el mismo mes del año anterior.',
+         meses:rows.map(r=>({mes:OD.MES[r.mes],archivo:r.archivo,periodo_archivo:r.periodo,
+           mensual:Object.fromEntries(Object.entries(r.mensual).map(([k,v])=>[k,R(v)])),
+           cierre:{efectivo:r.cierre.efectivo.map(R),capital_trabajo_meses:r.cierre.capital_trabajo_meses,liquidez_meses:r.cierre.liquidez_meses,autosostenimiento:r.cierre.autosostenimiento}}))});
+     }},
     {name:'buscar',description:'Busca un texto (sin distinguir tildes ni mayúsculas) en todas las hojas del Excel cargado y devuelve las filas que lo contienen, con su hoja.',
      inputSchema:{type:'object',properties:{texto:{type:'string'}},required:['texto']},
      execute({texto}){
@@ -1177,6 +1198,7 @@ Reglas:
 5. Mínimos de referencia: capital de trabajo disponible ≥ 6 meses de gastos básicos; activos líquidos disponibles ≥ 3 meses; autosostenimiento ≥ 100%; razón corriente ≥ 1,5; nómina/ingresos operativos < 75% (umbral del tablero).
 6. La actividad (hoja 02) es acumulada de enero al mes de corte y se compara con el mismo corte del año anterior. En la hoja 02 usa la primera sección ("Actividad Financiera NO-EDU"); la sección inferior con formato EDU no aplica a esta organización. La columna "Presupuesto" de la hoja 02 viene del sistema contable: no afirmes si es anual o al corte; si la conclusión depende de eso, acláralo.
 7. Columnas útiles al leer hojas: 01 → J = 2026, L = 2025. 02 → K = real 2026, M = presupuesto 2026, O = 2025. 07 → F = monto, G = % del diezmo recibido, I = % del diezmo usado. 18 → F = 2026, G = 2025. 03 → C = fondo, D = saldo inicial, F = ingresos, H = gastos, J y L = transferencias, N = saldo al corte. 20 (anexos) → K = 2026, M = 2025.
+8b. Para preguntas por mes (mejor o peor mes, tendencia, cómo evolucionó algo) usa la herramienta serie_mensual. Di el criterio que usas (por ejemplo, "mejor mes = mayor resultado del mes: ingresos menos gastos operativos") y da también el ranking por otro criterio relevante si cambia la respuesta (diezmo neto del mes, liquidez al cierre). Aclara que el valor de cada mes sale de restar cortes acumulados.
 8. Si ves en una hoja un control marcado como "Problema" (diferencias de conciliación) y afecta la respuesta, menciónalo.
 9. Tono profesional y claro. Si te piden explicarlo para la Junta, los pastores o la iglesia, usa palabras sencillas, sin términos técnicos (o explícalos), con comparaciones de la vida diaria y cifras redondeadas. No des consejos ajenos a las finanzas.
 
@@ -1322,15 +1344,16 @@ const OD=(()=>{
     return wb;
   }
   function rangos(nums){const r=[];for(const n of nums.sort((a,b)=>a-b)){const l=r[r.length-1];if(l&&n===l[1]+1)l[1]=n;else r.push([n,n])}return r}
-  async function leerLibro(uri){
-    msg('Leyendo el índice del archivo…');
+  async function leerLibro(uri,hojas){
+    hojas=hojas||HOJAS;
+    if(!hojas._q)msg('Leyendo el índice del archivo…');
     const idx=await call({uri,startPage:1,endPage:1});
     const nums=[];const re=/^(\d+)\.\s+(\d\d)\./gm;let m;
-    while((m=re.exec(idx)))if(HOJAS.includes(m[2]))nums.push(+m[1]);
+    while((m=re.exec(idx)))if(hojas.includes(m[2]))nums.push(+m[1]);
     if(!nums.length)throw {code:'formato',message:'El archivo no tiene las hojas del formato EF.'};
     const textos=[];let k=0;const rs=rangos(nums);
     for(const [a,b] of rs){
-      k++;msg(`Leyendo hojas del Excel (${k} de ${rs.length})…`);
+      k++;if(!hojas._q)msg(`Leyendo hojas del Excel (${k} de ${rs.length})…`);
       try{textos.push(await call({uri,startPage:a,endPage:b}))}
       catch(e){
         if(!(e&&e.code==='response_too_large')||a===b)throw e;
@@ -1381,8 +1404,70 @@ const OD=(()=>{
       cortes=(await listarAnio(y)).concat(await listarAnio(y-1));
       if(!cortes.length)throw {code:'formato',message:'No encontré archivos EF en OneDrive (TESORERIA/'+y+'/EF ni '+(y-1)+').'};
       pintarSel(0);await cargar(cortes[0],forzar);
+      serieFondo();
     }catch(e){$('loading').style.display='none';$('od-txt').textContent='☁️ OneDrive no disponible';showErr(errorTexto(e));cargarGuardado()}
   }
+  /* ── Serie mes a mes (para el bot y la tabla de Actividad) ── */
+  const series={};
+  function metricas(wb){
+    const sh=q=>{const n=wb.SheetNames.find(x=>x.toLowerCase().includes(q.toLowerCase()));return n?XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''}):[]};
+    const faR=sh('02.Actividad'),fpR=sh('01.Posicion'),indR=sh('18.Indicadores'),cov=sh('00.Portada');
+    const fa=t=>{const r=findRow(faR,t);return[getVal(r,[10,11]),getVal(r,[14,15])]};
+    const fp=t=>{const r=findRow(fpR,t);return[getVal(r,[9,10]),getVal(r,[11,12])]};
+    const ind=t=>{const r=findRow(indR,t,[0,1,2,3,4]);return[getVal(r,[5,6]),getVal(r,[6,7])]};
+    const pr=cov.find(r=>/^\d{4}\/\d{3}$/.test(String(r[8]||'').trim()));
+    const per=pr?String(pr[8]).trim():'';
+    return{periodo:per,
+      acum:{ingresos:fa('Total Ingresos Operativos Recibidos'),diezmo_neto:fa('Ingresos de Diezmo, Neto'),ofrendas:fa('Ingresos de Ofrenda'),
+        otros_ingresos:fa('Otros ingresos Operativos'),gastos:fa('Total Gastos Operativos'),nomina:fa('Gastos Relacionados con Empleados'),
+        resultado:fa('antes de apropiaciones'),aumento_patrimonio:fa('Aumento (disminución) en activos netos')},
+      cierre:{efectivo:fp('Efectivo y equivalente de efectivo'),capital_trabajo_meses:ind('Capital de Trabajo Disponible en Meses'),
+        liquidez_meses:ind('Activos líquidos disponibles en meses'),autosostenimiento:ind('Porcentaje de Autosostenimento')}};
+  }
+  async function serie(anio,onProg){
+    if(!mcp)throw {code:'sin_mcp',message:'La serie mes a mes necesita abrir el tablero dentro de Claude con el conector Microsoft 365.'};
+    if(series[anio])return series[anio];
+    return series[anio]=(async()=>{
+      const meses=(await listarAnio(anio)).sort((a,b)=>a.mes-b.mes);
+      const out=[];let i=0;
+      for(const c of meses){
+        i++;onProg&&onProg(i,meses.length,c.mes);
+        let f=null,m=null;
+        try{
+          f=await archivoDe(c);if(!f)continue;
+          const ck='ef_m_'+f.uri;
+          try{m=JSON.parse(localStorage.getItem(ck)||'null')}catch(_){}
+          if(!m){const h=['00','01','02','18'];h._q=1;m=metricas(aLibro(await leerLibro(f.uri,h),XLSX.utils.book_new()));m.archivo=f.name;try{localStorage.setItem(ck,JSON.stringify(m))}catch(_){}}
+        }catch(e){if(e&&(e.code==='needs_reauth'||e.code==='server_not_connected'||e.code==='approval_required'))throw e;continue}
+        out.push({mes:c.mes,...m});
+      }
+      /* mensual = acumulado − acumulado anterior (enero = su acumulado) */
+      let prev=null;
+      for(const r of out){
+        r.mensual={};
+        for(const k in r.acum){
+          const ok=prev&&prev.mes===r.mes-1;
+          r.mensual[k]=r.mes===1?r.acum[k][0]:ok?r.acum[k][0]-prev.acum[k][0]:null;
+        }
+        prev=r;
+      }
+      return out;
+    })().catch(e=>{delete series[anio];throw e});
+  }
+  function pintarSerie(anio,rows){
+    const box=$('mm-box');$('mm-t').textContent='Resultado de cada mes · '+anio;
+    if(!rows.length){box.innerHTML='<div class="cs">No hay archivos EF para '+anio+'.</div>';return}
+    const td=v=>v===null||v===undefined?'<td>—</td>':`<td style="text-align:right" class="${v<0?'nr':''}">${fmtM(v)}</td>`;
+    box.innerHTML=`<table class="stbl"><thead><tr><th>Mes</th><th style="text-align:right">Ingresos</th><th style="text-align:right">Gastos</th><th style="text-align:right">Resultado del mes</th><th style="text-align:right">Diezmo neto</th><th style="text-align:right">Liquidez (meses)</th></tr></thead><tbody>${
+      rows.map(r=>`<tr><td>${MES[r.mes]}</td>${td(r.mensual.ingresos)}${td(r.mensual.gastos)}${td(r.mensual.resultado)}${td(r.mensual.diezmo_neto)}<td style="text-align:right">${fmt(r.cierre.liquidez_meses[0]||0,2)}</td></tr>`).join('')}</tbody></table>`;
+  }
+  function serieFondo(){
+    const y=new Date().getFullYear();const anio=cortes.length?cortes[0].anio:y;
+    $('mm-st')&&($('mm-st').textContent='Cargando los meses de '+anio+' desde OneDrive…');
+    serie(anio,(i,n)=>{const e=$('mm-st');if(e)e.textContent=`Cargando los meses de ${anio} desde OneDrive (${i} de ${n})…`})
+      .then(r=>pintarSerie(anio,r)).catch(e=>{const b=$('mm-box');if(b)b.innerHTML='<div class="cs"></div>',b.firstChild.textContent=errorTexto(e)});
+  }
+
   $('od-sel').addEventListener('change',e=>{const c=cortes[+e.target.value];if(c)cargar(c,false)});
   $('od-upd').addEventListener('click',()=>{if(mcp)iniciar(true)});
 
@@ -1390,7 +1475,7 @@ const OD=(()=>{
     try{mcp=window.claude&&window.claude.use?await window.claude.use('mcp'):null}catch(_){mcp=null}
     if(mcp)iniciar(false);else cargarGuardado();
   })();
-  return{_aLibro:aLibro,_celda:celda};
+  return{_aLibro:aLibro,_celda:celda,serie,disponible:()=>!!mcp,MES};
 })();
 </script>
 </body>
