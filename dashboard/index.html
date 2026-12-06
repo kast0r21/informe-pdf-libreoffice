@@ -1173,7 +1173,24 @@ const BOT=(()=>{
        if(!rows.length&&!(rows.fallos||[]).length)return'No hay archivos EF en OneDrive para '+anio+'.';
        const R=v=>v===null||v===undefined?null:Math.round(v);
        const sinLeer=(rows.fallos||[]).map(f=>({mes:OD.MES[f.mes],archivo:f.archivo||null,motivo:f.motivo}));
-       return JSON.stringify({anio,moneda:'COP',meses_sin_leer:sinLeer,aviso_meses_sin_leer:sinLeer.length?'Esos meses existen en OneDrive pero la lectura falló esta vez (por ejemplo, OneDrive limitó las lecturas seguidas). NO digas que faltan los archivos ni pidas cargarlos: vuelve a llamar serie_mensual una vez (reintenta solo esos meses); si siguen faltando, di qué meses no se pudieron leer y que el usuario puede tocar «Reintentar» en la tabla Mes a mes de la pestaña Actividad.':undefined,nota:'mensual = acumulado del corte − acumulado del corte anterior; si falta un mes intermedio, el valor es null. Ajustes contables posteriores pueden mover cifras entre meses. Los pares [actual, año anterior] en cierre comparan con el mismo mes del año anterior.',
+       const rk=(get,mayorEsMejor=true)=>{const v=rows.map(r=>({mes:OD.MES[r.mes],valor:get(r)})).filter(x=>x.valor!==null&&x.valor!==undefined&&isFinite(x.valor));
+         if(!v.length)return null;v.sort((a,b)=>mayorEsMejor?b.valor-a.valor:a.valor-b.valor);
+         return{mejor:v[0],peor:v[v.length-1],orden_de_mejor_a_peor:v.map(x=>x.mes)}};
+       const ranking={
+         resultado_del_mes:rk(r=>R(r.mensual.resultado)),ingresos_del_mes:rk(r=>R(r.mensual.ingresos)),
+         gastos_del_mes_menor_es_mejor:rk(r=>R(r.mensual.gastos),false),diezmo_neto_del_mes:rk(r=>R(r.mensual.diezmo_neto)),
+         aumento_patrimonio_del_mes:rk(r=>R(r.mensual.aumento_patrimonio)),
+         liquidez_meses_al_cierre:rk(r=>r.cierre.liquidez_meses[0]),capital_trabajo_meses_al_cierre:rk(r=>r.cierre.capital_trabajo_meses[0]),
+         autosostenimiento_al_cierre:rk(r=>r.cierre.autosostenimiento[0])};
+       const bajo=(k,min)=>rows.filter(r=>r.cierre[k][0]<min).map(r=>OD.MES[r.mes]);
+       const alertas=[];
+       const lq=bajo('liquidez_meses',3),ct=bajo('capital_trabajo_meses',6);
+       if(lq.length)alertas.push('Liquidez por debajo del mínimo de 3 meses en: '+lq.join(', '));
+       if(ct.length)alertas.push('Capital de trabajo por debajo del mínimo de 6 meses en: '+ct.join(', '));
+       const an=rows.map(r=>r.an_enero1).filter(v=>v);const moda=an.sort((a,b)=>an.filter(x=>Math.abs(x-a)<1).length-an.filter(x=>Math.abs(x-b)<1).length).pop();
+       const raros=rows.filter(r=>r.an_enero1&&moda&&Math.abs(r.an_enero1-moda)>1000);
+       if(raros.length)alertas.push('El saldo inicial "Activos Netos, Enero 1" es distinto en: '+raros.map(r=>OD.MES[r.mes]+' ('+Math.round(r.an_enero1)+' vs '+Math.round(moda)+')').join(', ')+'. Por eso el aumento del patrimonio de ese mes y del siguiente puede no cuadrar con el cambio real del patrimonio; menciónalo.');
+       return JSON.stringify({anio,moneda:'COP',ranking,alertas,meses_sin_leer:sinLeer,aviso_meses_sin_leer:sinLeer.length?'Esos meses existen en OneDrive pero la lectura falló esta vez (por ejemplo, OneDrive limitó las lecturas seguidas). NO digas que faltan los archivos ni pidas cargarlos: vuelve a llamar serie_mensual una vez (reintenta solo esos meses); si siguen faltando, di qué meses no se pudieron leer y que el usuario puede tocar «Reintentar» en la tabla Mes a mes de la pestaña Actividad.':undefined,nota:'mensual = acumulado del corte − acumulado del corte anterior; si falta un mes intermedio, el valor es null. Ajustes contables posteriores pueden mover cifras entre meses. Los pares [actual, año anterior] en cierre comparan con el mismo mes del año anterior.',
          meses:rows.map(r=>({mes:OD.MES[r.mes],archivo:r.archivo,periodo_archivo:r.periodo,
            mensual:Object.fromEntries(Object.entries(r.mensual).map(([k,v])=>[k,R(v)])),
            cierre:{efectivo:r.cierre.efectivo.map(R),capital_trabajo_meses:r.cierre.capital_trabajo_meses,liquidez_meses:r.cierre.liquidez_meses,autosostenimiento:r.cierre.autosostenimiento}}))});
@@ -1200,7 +1217,7 @@ Reglas:
 5. Mínimos de referencia: capital de trabajo disponible ≥ 6 meses de gastos básicos; activos líquidos disponibles ≥ 3 meses; autosostenimiento ≥ 100%; razón corriente ≥ 1,5; nómina/ingresos operativos < 75% (umbral del tablero).
 6. La actividad (hoja 02) es acumulada de enero al mes de corte y se compara con el mismo corte del año anterior. En la hoja 02 usa la primera sección ("Actividad Financiera NO-EDU"); la sección inferior con formato EDU no aplica a esta organización. La columna "Presupuesto" de la hoja 02 viene del sistema contable: no afirmes si es anual o al corte; si la conclusión depende de eso, acláralo.
 7. Columnas útiles al leer hojas: 01 → J = 2026, L = 2025. 02 → K = real 2026, M = presupuesto 2026, O = 2025. 07 → F = monto, G = % del diezmo recibido, I = % del diezmo usado. 18 → F = 2026, G = 2025. 03 → C = fondo, D = saldo inicial, F = ingresos, H = gastos, J y L = transferencias, N = saldo al corte. 20 (anexos) → K = 2026, M = 2025.
-8b. Para preguntas por mes (mejor o peor mes, tendencia, cómo evolucionó algo) usa la herramienta serie_mensual. Di el criterio que usas (por ejemplo, "mejor mes = mayor resultado del mes: ingresos menos gastos operativos") y da también el ranking por otro criterio relevante si cambia la respuesta (diezmo neto del mes, liquidez al cierre). Aclara que el valor de cada mes sale de restar cortes acumulados.
+8b. Para preguntas por mes (mejor o peor mes, tendencia, cómo evolucionó algo) usa la herramienta serie_mensual. Para decir cuál fue el mejor o el peor mes en cualquier indicador, copia lo que dice el campo "ranking" de la herramienta: NO ordenes los meses tú mismo. Menciona las "alertas" que traiga. Si un indicador de un mes viene en 0 o null, di que no se pudo leer; no lo interpretes. Di el criterio que usas (por ejemplo, "mejor mes = mayor resultado del mes: ingresos menos gastos operativos") y da también el ranking por otro criterio relevante si cambia la respuesta (diezmo neto del mes, liquidez al cierre). Aclara que el valor de cada mes sale de restar cortes acumulados.
 8. Si ves en una hoja un control marcado como "Problema" (diferencias de conciliación) y afecta la respuesta, menciónalo.
 9. Tono profesional y claro. Si te piden explicarlo para la Junta, los pastores o la iglesia, usa palabras sencillas, sin términos técnicos (o explícalos), con comparaciones de la vida diaria y cifras redondeadas. No des consejos ajenos a las finanzas.
 
@@ -1290,7 +1307,10 @@ const OD=(()=>{
   async function call(input,reintentos=0){
     let r;
     for(let i=0;;i++){
-      try{r=await mcp.callTool(SRV,TOOL,input,{cache:false});break}
+      try{
+        r=await mcp.callTool(SRV,TOOL,input,{cache:false});
+        if(r&&r.isError){const t=(Array.isArray(r.content)?r.content.filter(b=>b&&b.type==='text').map(b=>b.text).join(' '):'')||'error';throw {code:/too.?large/i.test(t)?'response_too_large':'tool_error',message:t.slice(0,200)}}
+        break}
       catch(e){if(i>=reintentos||!(e&&TRANSITORIO.includes(e.code)))throw e;await espera([2000,5000,10000,15000][i]||15000)}
     }
     const t=(r&&Array.isArray(r.content)?r.content.filter(b=>b&&b.type==='text').map(b=>b.text):[]).join('\n');
@@ -1429,6 +1449,7 @@ const OD=(()=>{
       acum:{ingresos:fa('Total Ingresos Operativos Recibidos'),diezmo_neto:fa('Ingresos de Diezmo, Neto'),ofrendas:fa('Ingresos de Ofrenda'),
         otros_ingresos:fa('Otros ingresos Operativos'),gastos:fa('Total Gastos Operativos'),nomina:fa('Gastos Relacionados con Empleados'),
         resultado:fa('antes de apropiaciones'),aumento_patrimonio:fa('Aumento (disminución) en activos netos')},
+      an_enero1:fa('Activos Netos, Enero 1')[0],
       cierre:{efectivo:fp('Efectivo y equivalente de efectivo'),capital_trabajo_meses:ind('Capital de Trabajo Disponible en Meses'),
         liquidez_meses:ind('Activos líquidos disponibles en meses'),autosostenimiento:ind('Porcentaje de Autosostenimento')}};
   }
@@ -1454,11 +1475,12 @@ const OD=(()=>{
         let f=null,m=null;
         try{
           f=await archivoDe(c);if(!f){fallos.push({mes:c.mes,motivo:'no hay archivo Excel'});continue}
-          const ck='ef_m_'+f.uri;
+          const ck='ef_m2_'+f.uri;
           try{m=JSON.parse(localStorage.getItem(ck)||'null')}catch(_){}
           if(!m||!m.periodo){
             m=metricas(aLibro(await leerMes(f.uri),XLSX.utils.book_new()));m.archivo=f.name;
             if(!m.periodo)throw {code:'formato',message:'no se reconoció el formato del archivo'};
+            if(!m.acum.ingresos[0]||!m.cierre.capital_trabajo_meses[0])throw {code:'lectura_incompleta',message:'la lectura llegó incompleta (faltan hojas 02 o 18)'};
             try{localStorage.setItem(ck,JSON.stringify(m))}catch(_){}
             await espera(400);
           }
