@@ -1597,9 +1597,10 @@ const PDFJ=(()=>{
     if(ttf){try{doc.addFileToVFS('NotoSans-Regular.ttf',ttf[0]);doc.addFont('NotoSans-Regular.ttf','NotoSans','normal');
       doc.addFileToVFS('NotoSans-Bold.ttf',ttf[1]);doc.addFont('NotoSans-Bold.ttf','NotoSans','bold');FN='NotoSans'}catch(_){FN='helvetica'}}
     const W=doc.internal.pageSize.getWidth(),Hh=doc.internal.pageSize.getHeight();
-    /* Retícula de la Creación: 7 columnas; la séptima (columna del sábado) queda libre de texto, solo con fondo */
+    /* Esquema de la Creación (Manual Práctico de Marca IASD 1.6): 7 columnas iguales; textos solo en las 6 primeras;
+       la séptima (columna del sábado) lleva solo fondo de color en contraste, sin textos ni marcas */
     const COL=W/7,M=cel?7:16,TOP=cel?10:20,BOT=cel?12:18,CW=6*COL-2*M;
-    const SAB=hex('#eaf4f6');
+    const SAB=hex('#3e8391'); /* Ming, paleta oficial IASD: color sólido para dar contraste a la columna del sábado */
     const sabado=()=>{doc.setFillColor(...SAB);doc.rect(6*COL,0,COL,Hh,'F')};
     const S=cel?{small:8.5,body:11,h3:13.5,h2:17,lb:10}:{small:9,body:11,h3:14,h2:20,lb:10.5};
     const LH=pt=>pt*0.3528*1.38;
@@ -1636,7 +1637,7 @@ const PDFJ=(()=>{
 
     const box=document.getElementById('jt');
     /* Encabezado institucional */
-    sabado();doc.setFillColor(...TEAL);doc.rect(0,0,6*COL,cel?5:7,'F');y=TOP+2;
+    sabado();y=TOP;
     texto([{t:'IASD · Asociación Central de Colombia · Tesorería',b:true}],{size:S.small,color:GRIS,despues:1});
     for(const el of box.children){
       if(el.classList.contains('jtools'))continue;
