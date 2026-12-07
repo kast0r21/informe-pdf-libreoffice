@@ -1566,7 +1566,7 @@ const PDFJ=(()=>{
   const SRC='https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js';
   let carga=null;
   function cargar(){
-    cargarFuentes();
+    cargarFuentes();cargarSimbolo();
     if(window.jspdf)return Promise.resolve();
     if(carga)return carga;
     return carga=new Promise((ok,no)=>{const s=document.createElement('script');s.src=SRC;s.onload=()=>ok();s.onerror=()=>{carga=null;no(new Error('No se pudo cargar el generador de PDF. Revisa la conexión e inténtalo otra vez.'))};document.head.appendChild(s)});
@@ -1579,6 +1579,13 @@ const PDFJ=(()=>{
     return fuentes=Promise.all(['Regular','Bold'].map(n=>fetch('fonts/NotoSans-'+n+'.ttf').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b64a)))
       .catch(()=>{fuentes=null;return null});
   }
+  /* Símbolo oficial IASD en blanco (tomado de ALPS, sistema de diseño de la Asociación General), para la columna del sábado */
+  let simbolo=null;
+  function cargarSimbolo(){
+    if(simbolo)return simbolo;
+    return simbolo=fetch('img/simbolo-iasd-blanco.png').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>'data:image/png;base64,'+b64a(b))
+      .catch(()=>{simbolo=null;return null});
+  }
   const hex=h=>{h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))};
   const rgb2=s=>{const m=String(s).match(/\d+(\.\d+)?/g);return m&&m.length>=3?m.slice(0,3).map(Number):[176,184,193]};
   const limpia=t=>String(t).replace(/\s+/g,' ').replace(/[^\x20-\xFF–—•‘’“”…€]/g,'');
@@ -1589,7 +1596,7 @@ const PDFJ=(()=>{
       else if(c.nodeType===1){if(c.tagName==='I'&&!c.textContent.trim())continue;walk(c,b||/^(B|STRONG)$/.test(c.tagName))}}})(el,false);
     return out;
   }
-  function construir(formato,periodo,ttf){
+  function construir(formato,periodo,ttf,sim){
     const {jsPDF}=window.jspdf;
     const cel=formato==='celular';
     const doc=cel?new jsPDF({unit:'mm',format:[118,196]}):new jsPDF({unit:'mm',format:'letter'});
@@ -1601,7 +1608,9 @@ const PDFJ=(()=>{
        la séptima (columna del sábado) lleva solo fondo de color en contraste, sin textos ni marcas */
     const COL=W/7,M=cel?7:16,TOP=cel?10:20,BOT=cel?12:18,CW=6*COL-2*M;
     const SAB=hex('#3e8391'); /* Ming, paleta oficial IASD: color sólido para dar contraste a la columna del sábado */
-    const sabado=()=>{doc.setFillColor(...SAB);doc.rect(6*COL,0,COL,Hh,'F')};
+    /* Símbolo normal (no el circular), en blanco sobre el color, centrado arriba en la séptima columna; proporción original 609×547 */
+    const sabado=()=>{doc.setFillColor(...SAB);doc.rect(6*COL,0,COL,Hh,'F');
+      if(sim){try{const sw=COL*0.62,sh=sw*547/609;doc.addImage(sim,'PNG',6*COL+(COL-sw)/2,TOP,sw,sh,'simboloIASD','FAST')}catch(_){}}};
     const S=cel?{small:8.5,body:11,h3:13.5,h2:17,lb:10}:{small:9,body:11,h3:14,h2:20,lb:10.5};
     const LH=pt=>pt*0.3528*1.38;
     const TEAL=hex('#2d6470'),INK=[33,37,41],GRIS=[108,122,137];
@@ -1712,9 +1721,9 @@ const PDFJ=(()=>{
     const set=t=>{nota.textContent=t};
     set('Preparando el PDF…');
     try{await cargar()}catch(e){set(e.message);return}
-    const ttf=await cargarFuentes();
+    const [ttf,sim]=await Promise.all([cargarFuentes(),cargarSimbolo()]);
     let buf;
-    try{buf=construir(formato,periodo,ttf)}catch(e){set('No se pudo armar el PDF: '+(e&&e.message||e));return}
+    try{buf=construir(formato,periodo,ttf,sim)}catch(e){set('No se pudo armar el PDF: '+(e&&e.message||e));return}
     const nombre=`Informe Junta - ${periodo} (${formato==='celular'?'celular':'carta'}).pdf`;
     const msgs=[];
     let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(_){dl=null}
