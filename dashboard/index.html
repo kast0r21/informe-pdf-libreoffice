@@ -156,6 +156,7 @@ body{font-family:var(--font);background:var(--g1);color:var(--black);font-size:1
 .jleg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;font-size:14px}
 .jleg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .jtools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.jbtn2{background:#fff!important;color:var(--teal)!important;border:1.5px solid var(--teal)!important}
 .jbtn{background:var(--teal);color:#fff;border:none;border-radius:10px;min-height:44px;padding:0 18px;font-family:var(--font);font-weight:700;font-size:14px;cursor:pointer}
 .jnote{font-size:12px;color:var(--g4)}
 @media(max-width:600px){.jt-lights{grid-template-columns:1fr}.jleg{grid-template-columns:1fr}.jsec{padding:16px}}
@@ -1092,8 +1093,13 @@ function renderJunta(d){
     <li><b>Patrimonio:</b> lo que la Asociación tiene, menos lo que debe.</li>
     <li><b>Fondos con destino (AFO):</b> ofrendas o donaciones que solo se pueden usar para el fin que pidió quien las dio.</li>
     <li><b>Autosostenimiento:</b> si el diezmo propio alcanza para pagar los gastos que le corresponden.</li></ul></div>`);
-  H.push(`<div class="jtools"><button class="jbtn" type="button" id="jt-copy">Copiar texto</button><span class="jnote" id="jt-cnote">Texto armado automáticamente con las cifras del Excel de ${E(d.periodo)}. Revísalo antes de presentarlo.</span></div>`);
+  H.push(`<div class="jtools"><button class="jbtn" type="button" id="jt-pdf-cel">📄 PDF para celular</button><button class="jbtn" type="button" id="jt-pdf-carta">🖨️ PDF para imprimir (carta)</button><button class="jbtn jbtn2" type="button" id="jt-copy">Copiar texto</button><span class="jnote" id="jt-cnote">Texto armado automáticamente con las cifras del Excel de ${E(d.periodo)}. Revísalo antes de presentarlo.</span></div>`);
   const box=document.getElementById('jt');box.innerHTML=H.join('');
+  const nota=document.getElementById('jt-cnote');let ocupado=false;
+  const pdf=f=>async()=>{if(ocupado)return;ocupado=true;try{await PDFJ.generar(f,d.periodo,nota)}finally{ocupado=false}};
+  document.getElementById('jt-pdf-cel').addEventListener('click',pdf('celular'));
+  document.getElementById('jt-pdf-carta').addEventListener('click',pdf('carta'));
+  if(typeof PDFJ!=='undefined')PDFJ.cargar().catch(()=>{});
   document.getElementById('jt-copy').addEventListener('click',async()=>{
     const t=[...box.querySelectorAll('.jt-head,.jl,.jsec')].map(x=>x.innerText.trim()).join('\n\n');
     try{await navigator.clipboard.writeText(t);document.getElementById('jt-cnote').textContent='Texto copiado. Pégalo en tu informe o mensaje.'}
@@ -1537,7 +1543,182 @@ const OD=(()=>{
     try{mcp=window.claude&&window.claude.use?await window.claude.use('mcp'):null}catch(_){mcp=null}
     if(mcp)iniciar(false);else cargarGuardado();
   })();
-  return{_aLibro:aLibro,_celda:celda,serie,disponible:()=>!!mcp,MES};
+  async function subirPdf(anio,nombre,b64){
+    const callT=async(tool,input)=>{const r=await mcp.callTool(SRV,tool,input,{cache:false});
+      const t=(r&&Array.isArray(r.content)?r.content.filter(b=>b&&b.type==='text').map(b=>b.text):[]).join('\n');
+      if(r&&r.isError)throw {code:'tool_error',message:t.slice(0,200)||'error'};return t};
+    const idDe=uri=>String(uri).split('/').pop();
+    const tes=items(await call({uri:`file:///${DRIVE}/TESORERIA`}));
+    const fy=tes.find(x=>x.tipo==='folder'&&x.name===String(anio));
+    if(!fy)throw {message:'no encontré la carpeta TESORERIA/'+anio};
+    const hijos=items(await call({uri:fy.uri}));
+    let fj=hijos.find(x=>x.tipo==='folder'&&/^junta$/i.test(x.name)),jid;
+    if(fj)jid=idDe(fj.uri);
+    else{const t=await callT('sharepoint_create_folder',{driveId:DRIVE,name:'Junta',parentItemId:idDe(fy.uri)});
+      const m=t.match(/file:\/\/\/[^\s"']+/)||t.match(/"id"\s*:\s*"([^"]+)"/);
+      jid=m?(m[1]||idDe(m[0])):null;if(!jid)throw {message:'no pude crear la carpeta Junta'}}
+    const t=await callT('sharepoint_upload_file',{driveId:DRIVE,filename:nombre,contentBase64:b64,parentItemId:jid,conflictBehavior:'replace'});
+    const u=t.match(/https:\/\/[^\s"')]+/);
+    return{ruta:anio+'/Junta',url:u?u[0]:null};
+  }
+  return{_aLibro:aLibro,_celda:celda,serie,subirPdf,disponible:()=>!!mcp,MES};
+})();
+</script>
+<script>
+/* ── PDF del informe para la Junta (texto real, para celular o carta) ── */
+const PDFJ=(()=>{
+  const SRC='https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js';
+  let carga=null;
+  function cargar(){
+    if(window.jspdf)return Promise.resolve();
+    if(carga)return carga;
+    return carga=new Promise((ok,no)=>{const s=document.createElement('script');s.src=SRC;s.onload=()=>ok();s.onerror=()=>{carga=null;no(new Error('No se pudo cargar el generador de PDF. Revisa la conexión e inténtalo otra vez.'))};document.head.appendChild(s)});
+  }
+  const hex=h=>{h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))};
+  const rgb2=s=>{const m=String(s).match(/\d+(\.\d+)?/g);return m&&m.length>=3?m.slice(0,3).map(Number):[176,184,193]};
+  const limpia=t=>String(t).replace(/\s+/g,' ').replace(/[^\x20-\xFF–—•‘’“”…€]/g,'');
+  function runs(el){
+    const out=[];
+    (function walk(n,b){for(const c of n.childNodes){
+      if(c.nodeType===3)out.push({t:c.textContent,b});
+      else if(c.nodeType===1){if(c.tagName==='I'&&!c.textContent.trim())continue;walk(c,b||/^(B|STRONG)$/.test(c.tagName))}}})(el,false);
+    return out;
+  }
+  function construir(formato,periodo){
+    const {jsPDF}=window.jspdf;
+    const cel=formato==='celular';
+    const doc=cel?new jsPDF({unit:'mm',format:[110,196]}):new jsPDF({unit:'mm',format:'letter'});
+    const W=doc.internal.pageSize.getWidth(),Hh=doc.internal.pageSize.getHeight();
+    const M=cel?8:20,TOP=cel?10:20,BOT=cel?12:18,CW=W-2*M;
+    const S=cel?{small:8.5,body:11,h3:13.5,h2:17,lb:10}:{small:9,body:11,h3:14,h2:20,lb:10.5};
+    const LH=pt=>pt*0.3528*1.38;
+    const TEAL=hex('#2d6470'),INK=[33,37,41],GRIS=[108,122,137];
+    let y=TOP;
+    const nueva=()=>{doc.addPage();y=TOP};
+    const cabe=h=>{if(y+h>Hh-BOT)nueva()};
+    /* Texto con negritas y ajuste de línea */
+    function lineas(rs,size,w){
+      const pal=[];
+      for(const r of rs){for(const p of limpia(r.t).split(/(\s+)/)){if(p==='')continue;pal.push({t:p,b:r.b,sp:/^\s+$/.test(p)})}}
+      const L=[];let cur=[],cw=0;
+      for(const p of pal){
+        doc.setFont('helvetica',p.b?'bold':'normal');doc.setFontSize(size);
+        const pw=doc.getTextWidth(p.sp?' ':p.t);
+        if(p.sp){if(cur.length)cur.push({t:' ',b:p.b,w:pw}),cw+=pw;continue}
+        if(cw+pw>w&&cur.length){while(cur.length&&cur[cur.length-1].t===' ')cw-=cur.pop().w;L.push(cur);cur=[];cw=0}
+        cur.push({t:p.t,b:p.b,w:pw});cw+=pw;
+      }
+      while(cur.length&&cur[cur.length-1].t===' ')cur.pop();
+      if(cur.length)L.push(cur);
+      return L;
+    }
+    function texto(rs,{size=S.body,x=M,w=CW,color=INK,despues=2}={}){
+      const L=lineas(rs,size,w),lh=LH(size);
+      for(const ln of L){
+        cabe(lh);let xx=x;doc.setTextColor(...color);doc.setFontSize(size);
+        for(const p of ln){doc.setFont('helvetica',p.b?'bold':'normal');if(p.t!==' ')doc.text(p.t,xx,y+lh*0.75);xx+=p.w}
+        y+=lh;
+      }
+      y+=despues;
+    }
+    const alto=(rs,size,w)=>lineas(rs,size,w).length*LH(size);
+
+    const box=document.getElementById('jt');
+    /* Encabezado institucional */
+    doc.setFillColor(...TEAL);doc.rect(0,0,W,cel?5:7,'F');y=TOP+2;
+    texto([{t:'IASD · Asociación Central de Colombia · Tesorería',b:true}],{size:S.small,color:GRIS,despues:1});
+    for(const el of box.children){
+      if(el.classList.contains('jtools'))continue;
+      if(el.classList.contains('jt-head')){
+        const sm=el.querySelector('small'),h2=el.querySelector('h2'),p=el.querySelector('p');
+        if(sm)texto(runs(sm),{size:S.small,color:GRIS,despues:2});
+        if(h2)texto(runs(h2).map(r=>({...r,b:true})),{size:S.h2,color:TEAL,despues:2});
+        if(p)texto(runs(p),{despues:5});
+        continue;
+      }
+      if(el.classList.contains('jt-lights')){
+        for(const jl of el.querySelectorAll('.jl')){
+          const col=rgb2(getComputedStyle(jl).borderLeftColor);
+          const b=jl.querySelector('b'),st=jl.querySelector('strong'),sp=jl.querySelector('span');
+          const iw=CW-12;
+          const h=2.5+alto(runs(b),S.lb,iw-2)+0.5+alto(runs(st),S.body+1.5,iw-2)+0.5+alto(runs(sp),S.small+0.5,iw-2)+3;
+          cabe(h+3);const y0=y;
+          doc.setDrawColor(220,224,228);doc.setLineWidth(0.3);doc.roundedRect(M,y0,CW,h,2,2,'S');
+          doc.setFillColor(...col);doc.rect(M,y0,2.2,h,'F');
+          doc.circle(M+6.5,y0+5.2,1.8,'F');
+          y=y0+2.5;
+          texto(runs(b).map(r=>({...r,b:true})),{size:S.lb,x:M+10,w:iw-2,color:GRIS,despues:0.5});
+          texto(runs(st).map(r=>({...r,b:true})),{size:S.body+1.5,x:M+10,w:iw-2,despues:0.5});
+          texto(runs(sp),{size:S.small+0.5,x:M+10,w:iw-2,color:GRIS,despues:0});
+          y=y0+h+3;
+        }
+        y+=2;continue;
+      }
+      if(el.classList.contains('jsec')){
+        for(const c of el.children){
+          if(c.tagName==='H3'){cabe(LH(S.h3)+LH(S.body)*2);y+=2;texto(runs(c).map(r=>({...r,b:true})),{size:S.h3,color:TEAL,despues:1.5})}
+          else if(c.tagName==='P')texto(runs(c));
+          else if(c.tagName==='UL'){
+            for(const li of c.children){
+              const lh=LH(S.body);cabe(lh);
+              doc.setFont('helvetica','bold');doc.setFontSize(S.body);doc.setTextColor(...TEAL);doc.text('•',M+1,y+lh*0.75);
+              texto(runs(li),{x:M+5,w:CW-5,despues:1.2});
+            }
+            y+=1;
+          }
+          else if(c.classList.contains('j100')){
+            const lg=c.nextElementSibling;cabe(10+(lg&&lg.classList.contains('jleg')?lg.children.length*(LH(S.body)+0.8):0));let x=M;
+            for(const d of c.children){const w=CW*parseFloat(d.style.width||'0')/100;if(w>0){doc.setFillColor(...rgb2(getComputedStyle(d).backgroundColor));doc.rect(x,y,w,6,'F');x+=w}}
+            y+=9;
+          }
+          else if(c.classList.contains('jleg')){
+            for(const d of c.children){
+              const i=d.querySelector('i');const lh=LH(S.body);cabe(lh);
+              if(i){doc.setFillColor(...rgb2(getComputedStyle(i).backgroundColor));doc.rect(M+0.5,y+lh*0.25,3,3,'F')}
+              texto(runs(d),{x:M+6,w:CW-6,despues:0.8});
+            }
+            y+=2;
+          }
+        }
+        y+=3;continue;
+      }
+    }
+    /* Pie de página */
+    const n=doc.getNumberOfPages();
+    for(let i=1;i<=n;i++){
+      doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(cel?7:8);doc.setTextColor(...GRIS);
+      doc.setDrawColor(220,224,228);doc.line(M,Hh-BOT+3,W-M,Hh-BOT+3);
+      doc.text(limpia('Informe para la Junta · '+periodo+' · Preparado por Tesorería'),M,Hh-BOT+7);
+      doc.text(`${i} de ${n}`,W-M,Hh-BOT+7,{align:'right'});
+    }
+    doc.setProperties({title:'Informe para la Junta - '+periodo,author:'Tesorería - Asociación Central',subject:'Estados financieros explicados'});
+    return doc.output('arraybuffer');
+  }
+  const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+
+  async function generar(formato,periodo,nota){
+    const set=t=>{nota.textContent=t};
+    set('Preparando el PDF…');
+    try{await cargar()}catch(e){set(e.message);return}
+    let buf;
+    try{buf=construir(formato,periodo)}catch(e){set('No se pudo armar el PDF: '+(e&&e.message||e));return}
+    const nombre=`Informe Junta - ${periodo} (${formato==='celular'?'celular':'carta'}).pdf`;
+    const msgs=[];
+    let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(_){dl=null}
+    if(dl){
+      try{await dl.save({filename:nombre,data:buf.slice(0)});msgs.push('PDF listo en su dispositivo.')}
+      catch(e){const c=e&&e.code;
+        msgs.push(c==='declined'?'Descarga cancelada.':c==='host_unavailable'?'Esta app no permite guardar archivos; ábralo desde el navegador o descárguelo de OneDrive.':c==='rate_limited'?'Ya hay una descarga pendiente; espere un momento.':'No se pudo descargar en este dispositivo.')}
+    }else msgs.push('La descarga directa solo funciona al abrir el tablero dentro de Claude.');
+    set(msgs.join(' ')+' Guardando copia en OneDrive…');
+    if(typeof OD!=='undefined'&&OD.disponible()){
+      try{const r=await OD.subirPdf(String(periodo).split(' ')[1]||new Date().getFullYear(),nombre,b64(buf));
+        nota.textContent=msgs.join(' ')+' Copia guardada en OneDrive: TESORERIA/'+r.ruta+'/'+nombre+'. ';
+        if(r.url&&/^https:\/\//.test(r.url)){const a=document.createElement('a');a.href=r.url;a.target='_blank';a.rel='noopener';a.textContent='Abrir en OneDrive';nota.appendChild(a)}
+      }catch(e){set(msgs.join(' ')+' No se pudo guardar en OneDrive: '+(e&&(e.message||e.code)||'error')+'.')}
+    }else set(msgs.join(' ')+' (OneDrive no está conectado en esta vista.)');
+  }
+  return{cargar,generar,_construir:construir};
 })();
 </script>
 </body>
