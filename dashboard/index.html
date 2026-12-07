@@ -4,13 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Estados Financieros — Asociación Central IASD</title>
-<style>
-@font-face { font-family:'Adven Sans'; src:url('https://adventist.design/fonts/adven-sans/AdvenSans-Regular.woff2') format('woff2'); font-weight:400 }
-@font-face { font-family:'Adven Sans'; src:url('https://adventist.design/fonts/adven-sans/AdvenSans-Bold.woff2') format('woff2');    font-weight:700 }
-@font-face { font-family:'Adven Sans'; src:url('https://adventist.design/fonts/adven-sans/AdvenSans-Light.woff2') format('woff2');   font-weight:300 }
-</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@300;400;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
@@ -22,7 +18,7 @@
   --yellow:#f39c12;--yel-l:#fef9ec;
   --white:#fff;    --black:#000;
   --g1:#f7f8f9; --g2:#ebebeb; --g3:#b0b8c1; --g4:#6c7a89;
-  --font:'Adven Sans','Nunito',system-ui,sans-serif;
+  --font:'Noto Sans',system-ui,sans-serif;
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{font-family:var(--font);background:var(--g1);color:var(--black);font-size:14px;line-height:1.5}
@@ -457,7 +453,7 @@ const fmtMes = v => isNaN(Number(v)) ? '—' : fmt(Number(v), 2) + ' meses';
 const fmtX   = v => isNaN(Number(v)) ? '—' : fmt(Number(v), 2) + 'x';
 const dlt    = (a,b) => b ? (a-b)/Math.abs(b) : 0;
 const COLS   = ['#3e8391','#ffa92d','#4d7549','#e36520','#2d6470','#c8a033','#6aaf67','#a05030'];
-const fo     = { family:"'Adven Sans','Nunito',sans-serif", size:10 };
+const fo     = { family:"'Noto Sans',sans-serif", size:10 };
 
 /* ═══ TABS ═══ */
 function showP(id, el) {
@@ -482,7 +478,7 @@ const rlPlugin = (val,lbl,axis='x') => ({
     ctx.moveTo(axis==='x'?px:t, axis==='x'?t-4:px);
     ctx.lineTo(axis==='x'?px:b, axis==='x'?b+4:px);
     ctx.strokeStyle='#e36520';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.stroke();
-    ctx.fillStyle='#e36520';ctx.font='10px Nunito';
+    ctx.fillStyle='#e36520';ctx.font='10px "Noto Sans"';
     if(axis==='x') ctx.fillText(lbl,px+4,t+11);
     else ctx.fillText(lbl,t+4,px-4);
     ctx.restore();
@@ -792,7 +788,7 @@ function parseAndRender(wb){
     options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false},
       tooltip:{callbacks:{label:ctx=>` ${fmt(ctx.parsed.x,2)} meses`}}},
       scales:{x:{min:0,max:Math.ceil(Math.max(v26,v25,mn*1.2)+.5),ticks:{callback:v=>fmt(v,v%1?1:0)+'m',font:fo},grid:{color:'#f0f0f0'}},
-              y:{ticks:{font:{family:"'Adven Sans','Nunito',sans-serif",size:13,weight:'700'}}}}},
+              y:{ticks:{font:{family:"'Noto Sans',sans-serif",size:13,weight:'700'}}}}},
     plugins:[rlPlugin(mn,ml,'x')]});
   };
   barH('ch-cw', cwM.cy||0, cwM.py||0, 6, 'Mín. 6m');
@@ -1570,9 +1566,18 @@ const PDFJ=(()=>{
   const SRC='https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js';
   let carga=null;
   function cargar(){
+    cargarFuentes();
     if(window.jspdf)return Promise.resolve();
     if(carga)return carga;
     return carga=new Promise((ok,no)=>{const s=document.createElement('script');s.src=SRC;s.onload=()=>ok();s.onerror=()=>{carga=null;no(new Error('No se pudo cargar el generador de PDF. Revisa la conexión e inténtalo otra vez.'))};document.head.appendChild(s)});
+  }
+  /* Letra institucional: Noto Sans (identidad adventista para documentos), incluida con el tablero */
+  let fuentes=null;
+  const b64a=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+  function cargarFuentes(){
+    if(fuentes)return fuentes;
+    return fuentes=Promise.all(['Regular','Bold'].map(n=>fetch('fonts/NotoSans-'+n+'.ttf').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b64a)))
+      .catch(()=>{fuentes=null;return null});
   }
   const hex=h=>{h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))};
   const rgb2=s=>{const m=String(s).match(/\d+(\.\d+)?/g);return m&&m.length>=3?m.slice(0,3).map(Number):[176,184,193]};
@@ -1584,17 +1589,23 @@ const PDFJ=(()=>{
       else if(c.nodeType===1){if(c.tagName==='I'&&!c.textContent.trim())continue;walk(c,b||/^(B|STRONG)$/.test(c.tagName))}}})(el,false);
     return out;
   }
-  function construir(formato,periodo){
+  function construir(formato,periodo,ttf){
     const {jsPDF}=window.jspdf;
     const cel=formato==='celular';
-    const doc=cel?new jsPDF({unit:'mm',format:[110,196]}):new jsPDF({unit:'mm',format:'letter'});
+    const doc=cel?new jsPDF({unit:'mm',format:[118,196]}):new jsPDF({unit:'mm',format:'letter'});
+    let FN='helvetica';
+    if(ttf){try{doc.addFileToVFS('NotoSans-Regular.ttf',ttf[0]);doc.addFont('NotoSans-Regular.ttf','NotoSans','normal');
+      doc.addFileToVFS('NotoSans-Bold.ttf',ttf[1]);doc.addFont('NotoSans-Bold.ttf','NotoSans','bold');FN='NotoSans'}catch(_){FN='helvetica'}}
     const W=doc.internal.pageSize.getWidth(),Hh=doc.internal.pageSize.getHeight();
-    const M=cel?8:20,TOP=cel?10:20,BOT=cel?12:18,CW=W-2*M;
+    /* Retícula de la Creación: 7 columnas; la séptima (columna del sábado) queda libre de texto, solo con fondo */
+    const COL=W/7,M=cel?7:16,TOP=cel?10:20,BOT=cel?12:18,CW=6*COL-2*M;
+    const SAB=hex('#eaf4f6');
+    const sabado=()=>{doc.setFillColor(...SAB);doc.rect(6*COL,0,COL,Hh,'F')};
     const S=cel?{small:8.5,body:11,h3:13.5,h2:17,lb:10}:{small:9,body:11,h3:14,h2:20,lb:10.5};
     const LH=pt=>pt*0.3528*1.38;
     const TEAL=hex('#2d6470'),INK=[33,37,41],GRIS=[108,122,137];
     let y=TOP;
-    const nueva=()=>{doc.addPage();y=TOP};
+    const nueva=()=>{doc.addPage();sabado();y=TOP};
     const cabe=h=>{if(y+h>Hh-BOT)nueva()};
     /* Texto con negritas y ajuste de línea */
     function lineas(rs,size,w){
@@ -1602,7 +1613,7 @@ const PDFJ=(()=>{
       for(const r of rs){for(const p of limpia(r.t).split(/(\s+)/)){if(p==='')continue;pal.push({t:p,b:r.b,sp:/^\s+$/.test(p)})}}
       const L=[];let cur=[],cw=0;
       for(const p of pal){
-        doc.setFont('helvetica',p.b?'bold':'normal');doc.setFontSize(size);
+        doc.setFont(FN,p.b?'bold':'normal');doc.setFontSize(size);
         const pw=doc.getTextWidth(p.sp?' ':p.t);
         if(p.sp){if(cur.length)cur.push({t:' ',b:p.b,w:pw}),cw+=pw;continue}
         if(cw+pw>w&&cur.length){while(cur.length&&cur[cur.length-1].t===' ')cw-=cur.pop().w;L.push(cur);cur=[];cw=0}
@@ -1616,7 +1627,7 @@ const PDFJ=(()=>{
       const L=lineas(rs,size,w),lh=LH(size);
       for(const ln of L){
         cabe(lh);let xx=x;doc.setTextColor(...color);doc.setFontSize(size);
-        for(const p of ln){doc.setFont('helvetica',p.b?'bold':'normal');if(p.t!==' ')doc.text(p.t,xx,y+lh*0.75);xx+=p.w}
+        for(const p of ln){doc.setFont(FN,p.b?'bold':'normal');if(p.t!==' ')doc.text(p.t,xx,y+lh*0.75);xx+=p.w}
         y+=lh;
       }
       y+=despues;
@@ -1625,7 +1636,7 @@ const PDFJ=(()=>{
 
     const box=document.getElementById('jt');
     /* Encabezado institucional */
-    doc.setFillColor(...TEAL);doc.rect(0,0,W,cel?5:7,'F');y=TOP+2;
+    sabado();doc.setFillColor(...TEAL);doc.rect(0,0,6*COL,cel?5:7,'F');y=TOP+2;
     texto([{t:'IASD · Asociación Central de Colombia · Tesorería',b:true}],{size:S.small,color:GRIS,despues:1});
     for(const el of box.children){
       if(el.classList.contains('jtools'))continue;
@@ -1661,7 +1672,7 @@ const PDFJ=(()=>{
           else if(c.tagName==='UL'){
             for(const li of c.children){
               const lh=LH(S.body);cabe(lh);
-              doc.setFont('helvetica','bold');doc.setFontSize(S.body);doc.setTextColor(...TEAL);doc.text('•',M+1,y+lh*0.75);
+              doc.setFont(FN,'bold');doc.setFontSize(S.body);doc.setTextColor(...TEAL);doc.text('•',M+1,y+lh*0.75);
               texto(runs(li),{x:M+5,w:CW-5,despues:1.2});
             }
             y+=1;
@@ -1686,10 +1697,10 @@ const PDFJ=(()=>{
     /* Pie de página */
     const n=doc.getNumberOfPages();
     for(let i=1;i<=n;i++){
-      doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(cel?7:8);doc.setTextColor(...GRIS);
-      doc.setDrawColor(220,224,228);doc.line(M,Hh-BOT+3,W-M,Hh-BOT+3);
-      doc.text(limpia('Informe para la Junta · '+periodo+' · Preparado por Tesorería'),M,Hh-BOT+7);
-      doc.text(`${i} de ${n}`,W-M,Hh-BOT+7,{align:'right'});
+      doc.setPage(i);doc.setFont(FN,'normal');doc.setFontSize(cel?7:8);doc.setTextColor(...GRIS);
+      doc.setDrawColor(220,224,228);doc.line(M,Hh-BOT+3,M+CW,Hh-BOT+3);
+      doc.text(limpia((cel?'Junta · ':'Informe para la Junta · ')+periodo+' · Tesorería'),M,Hh-BOT+7);
+      doc.text(`${i} de ${n}`,M+CW,Hh-BOT+7,{align:'right'});
     }
     doc.setProperties({title:'Informe para la Junta - '+periodo,author:'Tesorería - Asociación Central',subject:'Estados financieros explicados'});
     return doc.output('arraybuffer');
@@ -1700,8 +1711,9 @@ const PDFJ=(()=>{
     const set=t=>{nota.textContent=t};
     set('Preparando el PDF…');
     try{await cargar()}catch(e){set(e.message);return}
+    const ttf=await cargarFuentes();
     let buf;
-    try{buf=construir(formato,periodo)}catch(e){set('No se pudo armar el PDF: '+(e&&e.message||e));return}
+    try{buf=construir(formato,periodo,ttf)}catch(e){set('No se pudo armar el PDF: '+(e&&e.message||e));return}
     const nombre=`Informe Junta - ${periodo} (${formato==='celular'?'celular':'carta'}).pdf`;
     const msgs=[];
     let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(_){dl=null}
